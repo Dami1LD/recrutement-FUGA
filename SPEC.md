@@ -92,6 +92,8 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 - Message Slack : la durée affichée est la durée réelle restante (« dans 1h30 », « dans 45 min »), arrondie à la minute supérieure ; « en cours » si l’essai a déjà commencé (bouton démo). `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
 - Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction. ENTRETIEN\_FAIT n'existe donc que via le seed ; `validerEntretien` l'accepte aussi comme point de départ (formulaire pré-rempli avec le rapport existant).
 - Saisie de l'essai : deux champs `datetime-local` (heure de Paris, passage de minuit possible), convertis en UTC par `essaiSaisieSchema` ; l'essai reste modifiable (`modifierEssai`) tant que le statut est ESSAI\_PLANIFIE.
+- Débrief négatif clôturé par RH : `motif_refus` = « Débrief négatif : » + explication du débrief. `refuser` exige un motif (≤ 500 car.), accessible aux deux rôles depuis tout état non final.
+- Les services dont le schéma dépend de la base (`debrief.enregistrer`, `validation.validerRH`) reçoivent la saisie brute et la valident eux-mêmes ; une ZodError remonte jusqu'à `safeAction`.
 - Transition en service : `server/services/transition.ts` (statut lu, graphe + rôle, UPDATE conditionnel) ; fiche inconnue → `INTROUVABLE`, statut déjà atteint ou course perdue → `DEJA_TRAITE`.
 - Rôle simulé : cookie `role`, RH par défaut ; le sélecteur est un formulaire sans JavaScript.
 - Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
@@ -265,8 +267,8 @@ type ActionResult<T> =
 | `validerEntretien(id, rapport, essai)` | Terrain | rapport corrigé + début/fin (saisies brutes, Zod côté serveur) | — (la fiche relit le payload Skello en base) | APPEL\_RH ou ENTRETIEN\_FAIT → ESSAI\_PLANIFIE |
 | `modifierEssai(id, essai)` | Terrain | début/fin | — | aucune (remet le rappel à NULL) |
 | `envoyerRappelDemo(id)` | tous | — | `{ envoye: true }` | aucune |
-| `enregistrerDebrief(id, debrief)` | Terrain | union par contrat | — | → DEBRIEF\_FAIT |
-| `validerRH(id, admin?)` | RH | infos admin si oui | `{ payfit? }` | → VALIDE\_RH ou REFUSE |
+| `enregistrerDebrief(id, debrief)` | Terrain | saisie brute ; le service lit contrat et essai en base puis applique l'union par contrat | — | → DEBRIEF\_FAIT |
+| `validerRH(id, admin?)` | RH (même pour la clôture REFUSE) | infos admin brutes si oui, ignorées si non | — (la fiche relit le payload Payfit en base) | → VALIDE\_RH ou REFUSE |
 | `refuser(id, motif)` | RH ou Terrain | motif | — | → REFUSE |
 
 **Routes HTTP**
@@ -452,7 +454,7 @@ L’ordre fait marcher le parcours de bout en bout avant d’ajouter l’IA et S
 | T3 | `domain/` : statuts, schémas Zod, dates, payloads, citations + tests | `pnpm test` vert sur tous les cas de la section 8 | 40 min |
 | T4 | Liste, création de fiche avec CV, sélecteur de rôle, frise des étapes | US1 OK sur téléphone | 35 min |
 | T5 | Entretien en saisie manuelle + planification + modification de l'essai + payload Skello | US2 OK sans IA | 25 min |
-| T6 | Débrief conditionnel + validation RH + formulaire admin + payload Payfit + refus | US4, US5 et refus OK : parcours complet sans IA ni Slack | 40 min |
+| T6 | Débrief conditionnel + validation RH + formulaire admin + payload Payfit (bouton copier) + refus | US4, US5 et refus OK : parcours complet sans IA ni Slack | 40 min |
 | T7 | Rapport IA : `llm.ts`, prompt, vérification des citations, quota, repli manuel | US2 complet, cas piège « non mentionné » | 35 min |
 | T8 | Slack : webhook, service rappels, route cron, cron-job.org, bouton démo | message reçu sur le Slack de test, pas de doublon | 25 min |
 | T9 | Réinitialisation, health, logs, `eval-rapport`, README | US6 OK, `/api/health` 200 | 20 min |
