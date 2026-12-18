@@ -13,19 +13,14 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-
-export const STATUTS = [
-  "APPEL_RH",
-  "ENTRETIEN_FAIT",
-  "ESSAI_PLANIFIE",
-  "DEBRIEF_FAIT",
-  "VALIDE_RH",
-  "REFUSE",
-] as const;
+import type { Rapport } from "../../domain/schemas/rapport";
+import { CONTRATS } from "../../domain/types/contrat";
+import { POSTES } from "../../domain/types/poste";
+import { STATUTS } from "../../domain/types/statut";
 
 export const statutEnum = pgEnum("statut", STATUTS);
-export const posteEnum = pgEnum("poste", ["salle", "cuisine"]);
-export const contratEnum = pgEnum("contrat", ["cdi", "cdd", "extra"]);
+export const posteEnum = pgEnum("poste", POSTES);
+export const contratEnum = pgEnum("contrat", CONTRATS);
 
 export const restaurants = pgTable("restaurants", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -60,14 +55,6 @@ const candidatId = () =>
   uuid("candidat_id")
     .primaryKey()
     .references(() => candidats.id, { onDelete: "cascade" });
-
-export type RapportPoint = { texte: string; citation: string | null };
-export type Rapport = {
-  points_forts: RapportPoint[];
-  points_vigilance: RapportPoint[];
-  experience: RapportPoint;
-  disponibilites: RapportPoint;
-};
 
 export const entretiens = pgTable(
   "entretiens",

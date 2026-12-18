@@ -1,0 +1,17 @@
+import { z } from "zod";
+import { texte } from "./candidat";
+
+const pointSchema = z.object({
+  texte: texte(500),
+  citation: z.string().max(1000).nullable(),
+});
+
+/** Schéma partagé entre la sortie du LLM et le formulaire de correction. */
+export const rapportSchema = z.object({
+  points_forts: z.array(pointSchema).max(10),
+  points_vigilance: z.array(pointSchema).max(10),
+  experience: pointSchema,
+  disponibilites: pointSchema,
+});
+export type Rapport = z.infer<typeof rapportSchema>;
+export type RapportPoint = z.infer<typeof pointSchema>;
