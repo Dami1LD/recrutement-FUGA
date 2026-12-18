@@ -42,3 +42,9 @@ export async function viderBucket(): Promise<void> {
     if (e) throw e;
   }
 }
+
+/** Le bucket répond (lecture d'un seul élément). */
+export async function ping(): Promise<void> {
+  const { error } = await client().storage.from(CV_BUCKET).list("", { limit: 1 });
+  if (error) throw error;
+}
