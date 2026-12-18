@@ -90,7 +90,9 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 - Rappel Slack : envoyé seulement si 0 < début − maintenant ≤ 2 h ; un essai déjà commencé n’est pas relancé.
 - Citations : au moins 6 caractères après normalisation (espaces, casse, apostrophes typographiques) ; les accents restent significatifs.
 - Message Slack : la durée affichée est la durée réelle restante (« dans 1h30 », « dans 45 min »), arrondie à la minute supérieure ; « en cours » si l’essai a déjà commencé (bouton démo). `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
-- Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction.
+- Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction. ENTRETIEN\_FAIT n'existe donc que via le seed ; `validerEntretien` l'accepte aussi comme point de départ (formulaire pré-rempli avec le rapport existant).
+- Saisie de l'essai : deux champs `datetime-local` (heure de Paris, passage de minuit possible), convertis en UTC par `essaiSaisieSchema` ; l'essai reste modifiable (`modifierEssai`) tant que le statut est ESSAI\_PLANIFIE.
+- Transition en service : `server/services/transition.ts` (statut lu, graphe + rôle, UPDATE conditionnel) ; fiche inconnue → `INTROUVABLE`, statut déjà atteint ou course perdue → `DEJA_TRAITE`.
 - Rôle simulé : cookie `role`, RH par défaut ; le sélecteur est un formulaire sans JavaScript.
 - Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
 
@@ -250,7 +252,7 @@ Toutes les mutations passent par des server actions qui renvoient un `ActionResu
 ```ts
 type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: { code: "VALIDATION" | "ROLE_INTERDIT" | "TRANSITION_INVALIDE" | "DEJA_TRAITE" | "IA_INDISPONIBLE" | "QUOTA_IA" | "STORAGE" | "INATTENDU"; message: string; fields?: Record<string, string> } }
+  | { ok: false; error: { code: "VALIDATION" | "ROLE_INTERDIT" | "TRANSITION_INVALIDE" | "INTROUVABLE" | "DEJA_TRAITE" | "IA_INDISPONIBLE" | "QUOTA_IA" | "STORAGE" | "INATTENDU"; message: string; fields?: Record<string, string> } }
 ```
 
 **Server actions**
@@ -260,8 +262,8 @@ type ActionResult<T> =
 | `setRole(role)` | tous | `"RH" \| "TERRAIN"` | cookie | — |
 | `creerCandidat(formData)` | RH | fiche + CV | `{ id }` | → APPEL\_RH |
 | `genererRapport(id, transcription)` | Terrain | texte 200–15 000 car. | rapport + alertes citations | aucune |
-| `validerEntretien(id, rapport, essai)` | Terrain | rapport corrigé + début/fin | `{ skello }` | → ENTRETIEN\_FAIT → ESSAI\_PLANIFIE |
-| `modifierEssai(id, essai)` | Terrain | début/fin | `{ skello }` | aucune (remet le rappel à NULL) |
+| `validerEntretien(id, rapport, essai)` | Terrain | rapport corrigé + début/fin (saisies brutes, Zod côté serveur) | — (la fiche relit le payload Skello en base) | APPEL\_RH ou ENTRETIEN\_FAIT → ESSAI\_PLANIFIE |
+| `modifierEssai(id, essai)` | Terrain | début/fin | — | aucune (remet le rappel à NULL) |
 | `envoyerRappelDemo(id)` | tous | — | `{ envoye: true }` | aucune |
 | `enregistrerDebrief(id, debrief)` | Terrain | union par contrat | — | → DEBRIEF\_FAIT |
 | `validerRH(id, admin?)` | RH | infos admin si oui | `{ payfit? }` | → VALIDE\_RH ou REFUSE |
@@ -449,7 +451,7 @@ L’ordre fait marcher le parcours de bout en bout avant d’ajouter l’IA et S
 | T2 | Schéma, migration, seed (3 restaurants, 4 candidats, 2 CV) | `pnpm db:seed` remplit la base et le bucket | 25 min |
 | T3 | `domain/` : statuts, schémas Zod, dates, payloads, citations + tests | `pnpm test` vert sur tous les cas de la section 8 | 40 min |
 | T4 | Liste, création de fiche avec CV, sélecteur de rôle, frise des étapes | US1 OK sur téléphone | 35 min |
-| T5 | Entretien en saisie manuelle + planification + payload Skello | US2 OK sans IA | 25 min |
+| T5 | Entretien en saisie manuelle + planification + modification de l'essai + payload Skello | US2 OK sans IA | 25 min |
 | T6 | Débrief conditionnel + validation RH + formulaire admin + payload Payfit + refus | US4, US5 et refus OK : parcours complet sans IA ni Slack | 40 min |
 | T7 | Rapport IA : `llm.ts`, prompt, vérification des citations, quota, repli manuel | US2 complet, cas piège « non mentionné » | 35 min |
 | T8 | Slack : webhook, service rappels, route cron, cron-job.org, bouton démo | message reçu sur le Slack de test, pas de doublon | 25 min |

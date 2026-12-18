@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { texte } from "./candidat";
 
+/** Valeur d'un champ absent de la transcription. */
+export const NON_MENTIONNE = "non mentionné";
+
 const pointSchema = z.object({
   texte: texte(500),
   citation: z.string().max(1000).nullable(),

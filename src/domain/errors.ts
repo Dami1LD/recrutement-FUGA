@@ -2,6 +2,7 @@ export type ErrorCode =
   | "VALIDATION"
   | "ROLE_INTERDIT"
   | "TRANSITION_INVALIDE"
+  | "INTROUVABLE"
   | "DEJA_TRAITE"
   | "IA_INDISPONIBLE"
   | "QUOTA_IA"

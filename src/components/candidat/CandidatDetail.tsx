@@ -1,9 +1,15 @@
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { signedUrl } from "@/server/integrations/storage";
 import { log } from "@/server/log";
+import { getRole } from "@/server/role";
 import { obtenir } from "@/server/services/candidats";
+import { obtenirRapport } from "@/server/services/entretien";
+import { obtenirEssai } from "@/server/services/essai";
+import { EntretienForm } from "./EntretienForm";
+import { EssaiCard } from "./EssaiCard";
+import { RapportView } from "./RapportView";
 import { CONTRAT_LABEL, POSTE_LABEL, PROCHAINE_ETAPE, ROLE_LABEL } from "./labels";
 import { StatutBadge } from "./StatutBadge";
 import { StepTimeline } from "./StepTimeline";
@@ -21,7 +27,13 @@ async function lienCv(path: string | null): Promise<string | null> {
 export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boolean }) {
   const c = await obtenir(id);
   if (!c) notFound();
-  const cvUrl = await lienCv(c.cvPath);
+  const [cvUrl, role, rapport, essai] = await Promise.all([
+    lienCv(c.cvPath),
+    getRole(),
+    obtenirRapport(id),
+    obtenirEssai(id),
+  ]);
+  const saisieEntretien = role === "TERRAIN" && (c.statut === "APPEL_RH" || c.statut === "ENTRETIEN_FAIT");
   const suite = PROCHAINE_ETAPE[c.statut];
 
   return (
@@ -87,6 +99,30 @@ export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boo
           </p>
         </CardContent>
       </Card>
+
+      {saisieEntretien && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Entretien et essai</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <EntretienForm candidatId={c.id} initial={rapport} />
+          </CardContent>
+        </Card>
+      )}
+
+      {rapport && !saisieEntretien && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Rapport d&apos;entretien</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RapportView rapport={rapport} />
+          </CardContent>
+        </Card>
+      )}
+
+      {essai && <EssaiCard candidatId={c.id} candidat={c} statut={c.statut} role={role} essai={essai} />}
     </article>
   );
 }
