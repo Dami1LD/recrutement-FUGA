@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import type { Rapport } from "../../domain/schemas/rapport";
 import { upload } from "../integrations/storage";
 import { db } from "./client";
 import {
@@ -9,7 +10,6 @@ import {
   entretiens,
   essais,
   restaurants,
-  type Rapport,
 } from "./schema";
 
 const MIN = 60_000;

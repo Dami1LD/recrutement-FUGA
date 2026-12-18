@@ -77,6 +77,21 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 
 - When je clique « Réinitialiser la démo » et confirme, Then base et bucket sont vidés puis rechargés avec le seed (3 restaurants, 4 candidats à des étapes différentes, 2 CV, transcriptions).
 
+**Règles de validation précisées (T3)**
+
+- Débrief : tout champ non applicable au cas (décision non ; CDI avec fin ou heures ; CDD avec heures) est rejeté, pas ignoré. Les chaînes vides et null des formulaires valent « non renseigné ».
+- Débrief : le contrat envoyé par le client est ignoré, celui de la base prime.
+- Téléphone : format français (`0X XX XX XX XX` ou `+33`), stocké sans séparateurs.
+- NIR : 15 chiffres + clé ; la Corse (2A/2B) est refusée, limite assumée.
+- IBAN : modulo 97, tous pays acceptés.
+- Salaire horaire : supérieur à 0, 100 € au plus, 2 décimales maximum (pas de contrôle du SMIC).
+- Date de naissance : âge entre 16 et 100 ans.
+- Rappel Slack : envoyé seulement si 0 < début − maintenant ≤ 2 h ; un essai déjà commencé n’est pas relancé.
+- Citations : au moins 6 caractères après normalisation (espaces, casse, apostrophes typographiques) ; les accents restent significatifs.
+- Message Slack : `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
+- Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction.
+- Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
+
 **Cas limites transverses**
 
 - Double clic ou deux testeurs : transition par UPDATE … WHERE statut = attendu ; 0 ligne → erreur « déjà traité ».
@@ -136,13 +151,20 @@ src/
   components/
     ui/                             # shadcn (button, card, badge, input, select, sheet…)
     candidat/                       # StepTimeline, RapportForm, DebriefForm, AdminForm, JsonPreview
-  domain/                           # pur, testé unitairement
-    statuts.ts / statuts.test.ts    # transitions + rôle requis
-    schemas.ts / schemas.test.ts    # Zod : candidat, rapport, débrief (union), admin, NIR, IBAN
-    payloads.ts / payloads.test.ts  # buildSkelloShift, buildPayfitEmployee, buildSlackMessage
-    citations.ts / citations.test.ts# vérification des citations
-    dates.ts / dates.test.ts        # TZ Europe/Paris, fenêtre 2h
+  domain/                           # pur, testé unitairement (tests à côté du fichier)
+    types/                          # enums + types écrits à la main : statut, role, contrat, poste, candidat
+    statuts.ts                      # graphe des transitions (sans rôle), estFinal
+    permissions.ts                  # rôle requis par destination, autoriserTransition(de, vers, role)
+    schemas/                        # un schéma Zod par fichier
+      candidat.ts rapport.ts essai.ts debrief.ts admin.ts
+    validators/                     # fonctions pures, pas des schémas
+      nir.ts iban.ts cv.ts date-iso.ts
+    payloads/                       # un builder par fichier
+      skello.ts payfit.ts slack.ts masques.ts
+    citations.ts                    # vérification des citations
+    dates.ts                        # TZ Europe/Paris, fenêtre 2h, conversions
     errors.ts                       # DomainError + codes
+    __fixtures__/                   # valeurs et helpers de test (IBAN/NIR valides, champsEnErreur…)
   server/
     services/                       # candidats, entretien, essai, debrief, validation, rappels, demo
     integrations/                   # llm.ts, slack.ts, storage.ts
@@ -157,6 +179,14 @@ scripts/eval-rapport.ts             # évaluation IA sur les fixtures
 ```
 
 Convention : `page.tsx` ne fait qu’importer un composant nommé ; les noms de fichiers sont en français pour le métier (candidat, debrief) et en anglais pour la technique (schema, client).
+
+Conventions du `domain/` :
+
+- Pas de fichier `index.ts` (barrel) : imports directs du fichier concerné.
+- `types/` contient les enums (`as const`) et les types écrits à la main. Un type déduit d’un schéma Zod (`z.infer`) reste dans le fichier du schéma : une seule source de vérité.
+- Les enums du domaine sont la source unique : `server/db/schema.ts` les importe pour ses `pgEnum`.
+- Les rôles ne sont pas dans `statuts.ts` : le graphe (quelles transitions existent) et les droits (qui peut les faire) sont deux règles distinctes.
+- Tests en Arrange / Act / Assert, avec les commentaires de section ; valeurs réutilisables dans `__fixtures__/`, jamais dans le code de production.
 
 ## 5. Flux détaillés
 
@@ -205,7 +235,7 @@ sequenceDiagram
 
 **F4 — Rappel** : route cron → contrôle du Bearer (sinon 401) → `rappels.service.envoyerDus()` → SELECT des essais dus → pour chacun, réservation puis `slack.post(buildSlackMessage)` ; échec → remise à NULL → log `{ envoyes, echecs }`. Le bouton de démo appelle `rappels.service.envoyer(id)` sans condition de fenêtre.
 
-**F5 — Débrief** : `enregistrerDebrief` → `debriefSchema` (union discriminée sur le contrat du candidat, lu en base, jamais pris du client) + date début ≥ date d’essai → transaction INSERT + statut ESSAI\_PLANIFIE → DEBRIEF\_FAIT.
+**F5 — Débrief** : `enregistrerDebrief` → `debriefSchema` (union discriminée sur `decision` ; la branche « oui » dépend du contrat du candidat, lu en base, jamais pris du client) + date début ≥ date d’essai → transaction INSERT + statut ESSAI\_PLANIFIE → DEBRIEF\_FAIT.
 
 **F6 — Validation RH** : `validerRH` → débrief oui : `adminSchema` (NIR clé 97, IBAN mod 97), transaction INSERT infos\_admin + statut → VALIDE\_RH, puis `buildPayfitEmployee` (NIR et IBAN masqués à l’affichage) ; débrief non : statut → REFUSE, pas de payload.
 
@@ -261,7 +291,7 @@ Format d’erreur HTTP identique : `{ "ok": false, "error": { "code": "…", "me
   "starts_at": "2027-01-04T18:00:00+01:00", "ends_at": "2027-01-04T23:00:00+01:00", "note": "Essai candidat - CDD" } }
 ```
 
-**Payload Payfit (affiché, non envoyé ; noms de champs à vérifier dans la doc Payfit)**
+**Payload Payfit (affiché, non envoyé ; noms de champs à vérifier dans la doc Payfit ; `endDate` absent pour un CDI, `weeklyHours` ajouté pour un extra)**
 
 ```json
 { "payfit_employee": { "firstName": "Inès", "lastName": "Martin", "birthDate": "2001-04-12", "email": "…", "phone": "…",
@@ -360,7 +390,8 @@ erDiagram
 
 **Tests (Vitest)**
 
-- Unitaires sur `domain/` : transitions et rôles ; schémas débrief CDI/CDD/extra, bornes 0/49 h, fin avant début, NIR et IBAN invalides ; fenêtre 2h y compris le 28/03/2027 (heure d’été) ; payloads Skello/Payfit en snapshot ; citations présente, reformulée, différences d’espaces.
+- Convention : Arrange / Act / Assert, un comportement par test, tableaux `it.each` pour les cas voisins.
+- Unitaires sur `domain/` : transitions (graphe) et rôles (permissions) séparément ; schémas débrief CDI/CDD/extra, bornes 0/49 h, fin avant début, NIR et IBAN invalides ; fenêtre 2h y compris le 28/03/2027 (heure d’été) ; payloads Skello/Payfit en snapshot ; citations présente, reformulée, différences d’espaces.
 - Évaluation IA : `pnpm eval:rapport` passe les 3 transcriptions dans le vrai LLM et vérifie « non mentionné » sur le cas piège et 100 % des citations retrouvées. Le résultat est reporté dans la page de choix.
 - Recette manuelle sur téléphone (critère « fini », section 10).
 - Hors périmètre : intégration avec vraie base, Playwright.
@@ -401,6 +432,7 @@ erDiagram
 
 **Questions ouvertes (à poser si besoin, sinon hypothèse ci-dessus)**
 
+- Message Slack : le texte « Essai dans 2h » est fixe, alors que le rappel part dès qu’il reste 2 h ou moins (essai du seed dans 90 min). Afficher la durée réelle ?
 - Faut-il un canal Slack par restaurant ?
 - Les extras ont-ils un taux horaire ou un forfait par service ?
 

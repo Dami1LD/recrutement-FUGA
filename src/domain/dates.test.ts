@@ -10,76 +10,128 @@ import {
 
 const utc = (s: string) => new Date(s);
 
-describe("rappelDu (fenêtre 2h, 0 < début − maintenant ≤ 2h)", () => {
+describe("rappelDu : 0 < début − maintenant ≤ 2h", () => {
   const now = utc("2027-01-04T15:00:00Z");
-  it("dans 90 min : dû", () => expect(rappelDu(utc("2027-01-04T16:30:00Z"), now)).toBe(true));
-  it("pile 2h : dû (borne incluse)", () =>
-    expect(rappelDu(utc("2027-01-04T17:00:00Z"), now)).toBe(true));
-  it("2h et 1 ms : pas encore", () =>
-    expect(rappelDu(new Date(now.getTime() + 2 * 3600_000 + 1), now)).toBe(false));
-  it("début = maintenant : pas dû (déjà commencé)", () => expect(rappelDu(now, now)).toBe(false));
-  it("déjà commencé : pas dû", () => expect(rappelDu(utc("2027-01-04T14:00:00Z"), now)).toBe(false));
-  it("dans 1 ms : dû", () => expect(rappelDu(new Date(now.getTime() + 1), now)).toBe(true));
+  it.each([
+    ["dans 90 min", utc("2027-01-04T16:30:00Z"), true],
+    ["pile 2h (borne incluse)", utc("2027-01-04T17:00:00Z"), true],
+    ["dans 1 ms", new Date(now.getTime() + 1), true],
+    ["2h et 1 ms", new Date(now.getTime() + 2 * 3600_000 + 1), false],
+    ["début = maintenant", now, false],
+    ["déjà commencé", utc("2027-01-04T14:00:00Z"), false],
+  ])("%s → %s", (_cas, debut, attendu) => {
+    // Arrange : now fixé, début varié
+
+    // Act
+    const du = rappelDu(debut, now);
+
+    // Assert
+    expect(du).toBe(attendu);
+  });
 });
 
 describe("heure d'été 28/03/2027 (02:00 → 03:00)", () => {
-  // 03:30 CEST = 01:30Z. Il y a 2h réelles à 23:30Z la veille (00:30 CET locale).
-  const debut = utc("2027-03-28T01:30:00Z");
-  it("fenêtre en temps réel, pas en heure murale", () => {
-    expect(rappelDu(debut, utc("2027-03-27T23:30:00Z"))).toBe(true);
-    expect(rappelDu(debut, utc("2027-03-27T23:29:59Z"))).toBe(false);
+  const debut = utc("2027-03-28T01:30:00Z"); // 03:30 CEST
+
+  it.each([
+    ["2h réelles avant", utc("2027-03-27T23:30:00Z"), true],
+    ["2h réelles + 1 s avant", utc("2027-03-27T23:29:59Z"), false],
+  ])("fenêtre en temps réel, pas en heure murale : %s → %s", (_cas, now, attendu) => {
+    // Arrange : un essai juste après le saut d'heure
+
+    // Act
+    const du = rappelDu(debut, now);
+
+    // Assert
+    expect(du).toBe(attendu);
   });
+
   it("affichage Paris : 03:30 et offset +02:00", () => {
-    expect(formatHeureParis(debut)).toBe("03:30");
-    expect(versIsoParis(debut)).toBe("2027-03-28T03:30:00+02:00");
+    // Arrange : debut
+
+    // Act
+    const [heure, iso] = [formatHeureParis(debut), versIsoParis(debut)];
+
+    // Assert
+    expect([heure, iso]).toEqual(["03:30", "2027-03-28T03:30:00+02:00"]);
   });
-  it("veille à 23:30 locale = +01:00", () => {
-    expect(versIsoParis(utc("2027-03-27T22:30:00Z"))).toBe("2027-03-27T23:30:00+01:00");
+
+  it("la veille à 23:30 locale est en +01:00", () => {
+    // Arrange
+    const veille = utc("2027-03-27T22:30:00Z");
+
+    // Act
+    const iso = versIsoParis(veille);
+
+    // Assert
+    expect(iso).toBe("2027-03-27T23:30:00+01:00");
   });
 });
 
 describe("affichage Paris", () => {
-  it("hiver +01:00", () => {
-    const d = utc("2027-01-04T17:00:00Z");
-    expect(versIsoParis(d)).toBe("2027-01-04T18:00:00+01:00");
-    expect(formatHeureParis(d)).toBe("18:00");
-    expect(dateParis(d)).toBe("2027-01-04");
-  });
-  it("été +02:00", () => {
-    expect(versIsoParis(utc("2027-07-14T16:00:00Z"))).toBe("2027-07-14T18:00:00+02:00");
-  });
-  it("23:30Z en hiver = lendemain à Paris", () => {
-    expect(dateParis(utc("2027-01-04T23:30:00Z"))).toBe("2027-01-05");
-  });
-  it("22:30Z en été = lendemain à Paris", () => {
-    expect(dateParis(utc("2027-07-14T22:30:00Z"))).toBe("2027-07-15");
+  it.each([
+    ["hiver", "2027-01-04T17:00:00Z", "2027-01-04T18:00:00+01:00", "18:00", "2027-01-04"],
+    ["été", "2027-07-14T16:00:00Z", "2027-07-14T18:00:00+02:00", "18:00", "2027-07-14"],
+    ["23:30Z en hiver → lendemain", "2027-01-04T23:30:00Z", "2027-01-05T00:30:00+01:00", "00:30", "2027-01-05"],
+    ["22:30Z en été → lendemain", "2027-07-14T22:30:00Z", "2027-07-15T00:30:00+02:00", "00:30", "2027-07-15"],
+  ])("%s", (_cas, instant, isoAttendu, heureAttendue, jourAttendu) => {
+    // Arrange
+    const d = utc(instant);
+
+    // Act
+    const resultat = [versIsoParis(d), formatHeureParis(d), dateParis(d)];
+
+    // Assert
+    expect(resultat).toEqual([isoAttendu, heureAttendue, jourAttendu]);
   });
 });
 
-describe("parisVersUtc (saisie locale → UTC)", () => {
-  it("hiver", () =>
-    expect(parisVersUtc("2027-01-04", "18:00")?.toISOString()).toBe("2027-01-04T17:00:00.000Z"));
-  it("été", () =>
-    expect(parisVersUtc("2027-07-14", "18:00")?.toISOString()).toBe("2027-07-14T16:00:00.000Z"));
-  it("heure inexistante (02:30 le 28/03/2027) : null", () =>
-    expect(parisVersUtc("2027-03-28", "02:30")).toBeNull());
-  it("juste après le saut : 03:00 CEST", () =>
-    expect(parisVersUtc("2027-03-28", "03:00")?.toISOString()).toBe("2027-03-28T01:00:00.000Z"));
-  it("heure ambiguë (02:30 le 31/10/2027) : première occurrence (CEST)", () =>
-    expect(parisVersUtc("2027-10-31", "02:30")?.toISOString()).toBe("2027-10-31T00:30:00.000Z"));
-  it("formats invalides : null", () => {
-    expect(parisVersUtc("2027-02-30", "10:00")).toBeNull();
-    expect(parisVersUtc("2027-01-04", "25:00")).toBeNull();
-    expect(parisVersUtc("04/01/2027", "10:00")).toBeNull();
-    expect(parisVersUtc("2027-01-04", "10h")).toBeNull();
+describe("parisVersUtc : saisie locale → UTC", () => {
+  it.each([
+    ["hiver", "2027-01-04", "18:00", "2027-01-04T17:00:00.000Z"],
+    ["été", "2027-07-14", "18:00", "2027-07-14T16:00:00.000Z"],
+    ["juste après le saut de printemps", "2027-03-28", "03:00", "2027-03-28T01:00:00.000Z"],
+    ["heure ambiguë (retour d'automne) : 1re occurrence, CEST", "2027-10-31", "02:30", "2027-10-31T00:30:00.000Z"],
+  ])("%s", (_cas, date, heure, attendu) => {
+    // Arrange : date et heure murales
+
+    // Act
+    const instant = parisVersUtc(date, heure);
+
+    // Assert
+    expect(instant?.toISOString()).toBe(attendu);
+  });
+
+  it.each([
+    ["heure inexistante (saut de printemps)", "2027-03-28", "02:30"],
+    ["jour impossible", "2027-02-30", "10:00"],
+    ["heure hors bornes", "2027-01-04", "25:00"],
+    ["date au mauvais format", "04/01/2027", "10:00"],
+    ["heure au mauvais format", "2027-01-04", "10h"],
+  ])("%s → null", (_cas, date, heure) => {
+    // Arrange : une saisie invalide
+
+    // Act
+    const instant = parisVersUtc(date, heure);
+
+    // Assert
+    expect(instant).toBeNull();
   });
 });
 
 describe("estDansLeFutur", () => {
   const now = utc("2027-01-04T15:00:00Z");
-  it("strictement futur", () => {
-    expect(estDansLeFutur(new Date(now.getTime() + 1), now)).toBe(true);
-    expect(estDansLeFutur(now, now)).toBe(false);
-    expect(estDansLeFutur(new Date(now.getTime() - 1), now)).toBe(false);
+  it.each([
+    ["+1 ms", new Date(now.getTime() + 1), true],
+    ["maintenant", now, false],
+    ["−1 ms", new Date(now.getTime() - 1), false],
+  ])("%s → %s", (_cas, d, attendu) => {
+    // Arrange : now fixé
+
+    // Act
+    const futur = estDansLeFutur(d, now);
+
+    // Assert
+    expect(futur).toBe(attendu);
   });
 });

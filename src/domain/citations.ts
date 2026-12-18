@@ -1,4 +1,4 @@
-import type { Rapport, RapportPoint } from "./schemas";
+import type { Rapport, RapportPoint } from "./schemas/rapport";
 
 export const NON_MENTIONNE = "non mentionné";
 export const CITATION_MIN = 6;

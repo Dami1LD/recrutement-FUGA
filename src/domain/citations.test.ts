@@ -1,93 +1,150 @@
 import { describe, expect, it } from "vitest";
 import { NON_MENTIONNE, normaliser, verifier } from "./citations";
-import type { Rapport } from "./schemas";
+import type { Rapport } from "./schemas/rapport";
 
 const transcription =
   "RH : Parlez-moi de votre parcours.\nInès : J’ai fait deux ans en brigade à la brasserie Le Zinc.\n" +
   "RH : Disponibilités ?   Inès : Je suis disponible du mardi au dimanche, mais pas de voiture.";
 
-const rapport = (over: Partial<Rapport> = {}): Rapport => ({
+const rapportValide = (surcharge: Partial<Rapport> = {}): Rapport => ({
   points_forts: [{ texte: "Brigade", citation: "j'ai fait deux ans en brigade" }],
   points_vigilance: [{ texte: "Mobilité", citation: "pas de voiture" }],
   experience: { texte: "2 ans", citation: "deux ans en brigade" },
   disponibilites: { texte: NON_MENTIONNE, citation: null },
-  ...over,
+  ...surcharge,
 });
 
 describe("normaliser", () => {
-  it("casse, espaces multiples, retours ligne", () =>
-    expect(normaliser("  Bonjour \n\t  LE   monde ")).toBe("bonjour le monde"));
-  it("apostrophes typographiques", () => expect(normaliser("J’ai")).toBe("j'ai"));
-  it("accents conservés (é ≠ e)", () => expect(normaliser("Été")).toBe("été"));
-  it("NFC : e + accent combinant = é", () => expect(normaliser("e\u0301")).toBe("é"));
+  it.each([
+    ["casse, espaces multiples, retours ligne", "  Bonjour \n\t  LE   monde ", "bonjour le monde"],
+    ["apostrophe typographique", "J’ai", "j'ai"],
+    ["accents conservés", "Été", "été"],
+    ["NFC : e + accent combinant", "e\u0301", "é"],
+  ])("%s", (_cas, entree, attendu) => {
+    // Arrange : une chaîne brute
+
+    // Act
+    const resultat = normaliser(entree);
+
+    // Assert
+    expect(resultat).toBe(attendu);
+  });
 });
 
 describe("verifier", () => {
-  it("rapport conforme : aucune alerte", () => expect(verifier(rapport(), transcription)).toEqual([]));
+  it("rapport conforme : aucune alerte", () => {
+    // Arrange
+    const rapport = rapportValide();
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([]);
+  });
 
   it("citation présente malgré casse, espaces et apostrophe typographique", () => {
-    const r = rapport({
-      points_forts: [{ texte: "x", citation: "J'AI  fait deux ans\nen brigade" }],
-    });
-    expect(verifier(r, transcription)).toEqual([]);
+    // Arrange
+    const rapport = rapportValide({ points_forts: [{ texte: "x", citation: "J'AI  fait deux ans\nen brigade" }] });
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([]);
   });
 
   it("citation reformulée : introuvable", () => {
-    const r = rapport({
+    // Arrange
+    const rapport = rapportValide({
       points_forts: [{ texte: "x", citation: "a passé deux années en équipe de cuisine" }],
     });
-    expect(verifier(r, transcription)).toEqual([
-      { chemin: "points_forts.0", code: "CITATION_INTROUVABLE" },
-    ]);
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([{ chemin: "points_forts.0", code: "CITATION_INTROUVABLE" }]);
   });
 
   it("indique le chemin exact de chaque alerte", () => {
-    const r = rapport({
+    // Arrange : une bonne et une fausse citation dans la même liste, plus une fausse expérience
+    const rapport = rapportValide({
       points_forts: [
         { texte: "ok", citation: "deux ans en brigade" },
         { texte: "faux", citation: "il a dirigé un restaurant étoilé" },
       ],
       experience: { texte: "faux", citation: "ancien chef de cuisine" },
     });
-    expect(verifier(r, transcription).map((a) => a.chemin)).toEqual(["points_forts.1", "experience"]);
+
+    // Act
+    const chemins = verifier(rapport, transcription).map((a) => a.chemin);
+
+    // Assert
+    expect(chemins).toEqual(["points_forts.1", "experience"]);
   });
 
-  it("« non mentionné » avec citation null : OK", () => {
-    expect(verifier(rapport(), transcription)).toEqual([]);
+  it.each([
+    ["citation null", { texte: NON_MENTIONNE, citation: null }],
+    ["casse et espaces différents", { texte: "  Non  Mentionné ", citation: null }],
+    ["citation blanche", { texte: NON_MENTIONNE, citation: "   " }],
+  ])("« non mentionné » accepté sans citation : %s", (_cas, disponibilites) => {
+    // Arrange
+    const rapport = rapportValide({ disponibilites });
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([]);
   });
 
-  it("« non mentionné » insensible à la casse et aux espaces", () => {
-    const r = rapport({ disponibilites: { texte: "  Non  Mentionné ", citation: null } });
-    expect(verifier(r, transcription)).toEqual([]);
+  it.each([
+    ["citation null", null],
+    ["citation blanche", "   "],
+  ])("texte renseigné sans citation : manquante (%s)", (_cas, citation) => {
+    // Arrange
+    const rapport = rapportValide({ experience: { texte: "2 ans", citation } });
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([{ chemin: "experience", code: "CITATION_MANQUANTE" }]);
   });
 
-  it("texte renseigné mais citation null : manquante", () => {
-    const r = rapport({ disponibilites: { texte: "Tous les soirs", citation: null } });
-    expect(verifier(r, transcription)).toEqual([
-      { chemin: "disponibilites", code: "CITATION_MANQUANTE" },
-    ]);
+  it("citation de moins de 6 caractères : trop courte même si présente", () => {
+    // Arrange
+    const rapport = rapportValide({ experience: { texte: "2 ans", citation: "ans" } });
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([{ chemin: "experience", code: "CITATION_TROP_COURTE" }]);
   });
 
-  it("citation vide ou blanche : manquante", () => {
-    const r = rapport({ experience: { texte: "2 ans", citation: "   " } });
-    expect(verifier(r, transcription)).toEqual([{ chemin: "experience", code: "CITATION_MANQUANTE" }]);
-  });
+  it("« non mentionné » avec une citation inventée : la citation est vérifiée", () => {
+    // Arrange
+    const rapport = rapportValide({
+      disponibilites: { texte: NON_MENTIONNE, citation: "inventée de toutes pièces" },
+    });
 
-  it("citation trop courte (< 6 car.) : rejetée même si présente", () => {
-    const r = rapport({ experience: { texte: "2 ans", citation: "ans" } });
-    expect(verifier(r, transcription)).toEqual([
-      { chemin: "experience", code: "CITATION_TROP_COURTE" },
-    ]);
-  });
+    // Act
+    const alertes = verifier(rapport, transcription);
 
-  it("citation d'une réponse « non mentionné » avec citation fournie : vérifiée aussi", () => {
-    const r = rapport({ disponibilites: { texte: NON_MENTIONNE, citation: "inventée de toutes pièces" } });
-    expect(verifier(r, transcription)).toEqual([
-      { chemin: "disponibilites", code: "CITATION_INTROUVABLE" },
-    ]);
+    // Assert
+    expect(alertes).toEqual([{ chemin: "disponibilites", code: "CITATION_INTROUVABLE" }]);
   });
 
   it("listes vides : aucune alerte", () => {
-    expect(verifier(rapport({ points_forts: [], points_vigilance: [] }), transcription)).toEqual([]);
+    // Arrange
+    const rapport = rapportValide({ points_forts: [], points_vigilance: [] });
+
+    // Act
+    const alertes = verifier(rapport, transcription);
+
+    // Assert
+    expect(alertes).toEqual([]);
   });
 });
