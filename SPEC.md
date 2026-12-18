@@ -96,6 +96,8 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 - Les services dont le schéma dépend de la base (`debrief.enregistrer`, `validation.validerRH`) reçoivent la saisie brute et la valident eux-mêmes ; une ZodError remonte jusqu'à `safeAction`.
 - Transition en service : `server/services/transition.ts` (statut lu, graphe + rôle, UPDATE conditionnel) ; fiche inconnue → `INTROUVABLE`, statut déjà atteint ou course perdue → `DEJA_TRAITE`.
 - Rôle simulé : cookie `role`, RH par défaut ; le sélecteur est un formulaire sans JavaScript.
+- Rappel Slack (T8) : le cron ignore un essai dont le candidat n'est plus en ESSAI_PLANIFIE (refus, validation) ; l'envoi se fait après réservation de `rappel_envoye_at` (UPDATE conditionnel), libérée en cas d'échec avec `rappel_echec_at` horodaté (remis à NULL à l'envoi réussi ou si l'essai est modifié). Le bouton démo horodate `rappel_envoye_at` (le cron n'enverra plus de rappel pour cet essai) et, en cas d'échec Slack, `rappel_echec_at`. Webhook absent, timeout ou réponse non 2xx : `SLACK_INDISPONIBLE`.
+- Fiche essai (T8) : aperçu du message Slack exact (durée calculée à l'affichage) et état du rappel : « Envoyé à 16:02 » (avec la date si autre jour), « Échec, nouvel essai au prochain passage », « Prévu vers 16:00 » (début − 2 h), « Prévu au prochain passage » (fenêtre ouverte), « Non envoyé : l'essai a déjà commencé ». Logique pure dans `domain/rappel.ts`.
 - Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
 
 **Cas limites transverses**
@@ -140,7 +142,7 @@ Ce qui tourne où : rendu et actions dans des fonctions serverless Vercel ; logi
 
 ## 4. Arborescence du code
 
-Les dépendances vont dans un seul sens : app → server/services → (domain, server/integrations, server/db). `domain/` n’importe que Zod et reste pur, donc testable sans base ni réseau. Les tests sont à côté du fichier testé.
+Les dépendances vont dans un seul sens : app → server/services → (domain, server/integrations, server/repositories) ; repositories → server/db. `domain/` n’importe que Zod et reste pur, donc testable sans base ni réseau. Les tests sont à côté du fichier testé.
 
 ```
 src/
@@ -172,9 +174,10 @@ src/
     errors.ts                       # DomainError + codes
     __fixtures__/                   # valeurs et helpers de test (IBAN/NIR valides, champsEnErreur…)
   server/
-    services/                       # candidats, entretien, essai, debrief, validation, rappels, demo
+    services/                       # logique métier seule (rôles, règles, orchestration), jamais d'accès direct à la base
+    repositories/                   # tout l'accès Drizzle, un fichier par table (candidats, essais, entretiens, debriefs, infos-admin, appels-ia)
     integrations/                   # llm.ts, slack.ts, storage.ts
-    db/                             # schema.ts, client.ts, seed.ts
+    db/                             # schema.ts, client.ts, transaction.ts (avecTransaction, Executeur), seed.ts
     safe-action.ts                  # wrapper ActionResult
     log.ts                          # logs JSON une ligne
 drizzle/                            # migrations SQL générées
@@ -185,6 +188,8 @@ scripts/eval-rapport.ts             # évaluation IA sur les fixtures
 ```
 
 Convention : `page.tsx` ne fait qu’importer un composant nommé ; les noms de fichiers sont en français pour le métier (candidat, debrief) et en anglais pour la technique (schema, client).
+
+Conventions de la couche données : un repository ne contient aucune règle métier (requêtes, un fichier par table) ; une fonction qui doit participer à une transaction reçoit un `Executeur` en dernier paramètre ; un service ouvre une transaction uniquement via `avecTransaction` (`server/db/transaction.ts`) et ne manipule jamais Drizzle. Les tests de services restent sur PGlite avec les vraies migrations, donc ils couvrent aussi les repositories.
 
 Conventions du `domain/` :
 
@@ -254,7 +259,7 @@ Toutes les mutations passent par des server actions qui renvoient un `ActionResu
 ```ts
 type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: { code: "VALIDATION" | "ROLE_INTERDIT" | "TRANSITION_INVALIDE" | "INTROUVABLE" | "DEJA_TRAITE" | "IA_INDISPONIBLE" | "QUOTA_IA" | "STORAGE" | "INATTENDU"; message: string; fields?: Record<string, string> } }
+  | { ok: false; error: { code: "VALIDATION" | "ROLE_INTERDIT" | "TRANSITION_INVALIDE" | "INTROUVABLE" | "DEJA_TRAITE" | "IA_INDISPONIBLE" | "QUOTA_IA" | "STORAGE" | "SLACK_INDISPONIBLE" | "INATTENDU"; message: string; fields?: Record<string, string> } }
 ```
 
 **Server actions**
@@ -266,7 +271,7 @@ type ActionResult<T> =
 | `genererRapport(id, transcription)` | Terrain | texte 200–15 000 car. | rapport + alertes citations | aucune |
 | `validerEntretien(id, rapport, essai)` | Terrain | rapport corrigé + début/fin (saisies brutes, Zod côté serveur) | — (la fiche relit le payload Skello en base) | APPEL\_RH ou ENTRETIEN\_FAIT → ESSAI\_PLANIFIE |
 | `modifierEssai(id, essai)` | Terrain | début/fin | — | aucune (remet le rappel à NULL) |
-| `envoyerRappelDemo(id)` | tous | — | `{ envoye: true }` | aucune |
+| `envoyerRappelDemo(id)` | tous | — | `{ envoye: true }` ; erreur `SLACK_INDISPONIBLE` si Slack échoue | aucune |
 | `enregistrerDebrief(id, debrief)` | Terrain | saisie brute ; le service lit contrat et essai en base puis applique l'union par contrat | — | → DEBRIEF\_FAIT |
 | `validerRH(id, admin?)` | RH (même pour la clôture REFUSE) | infos admin brutes si oui, ignorées si non | — (la fiche relit le payload Payfit en base) | → VALIDE\_RH ou REFUSE |
 | `refuser(id, motif)` | RH ou Terrain | motif | — | → REFUSE |
@@ -347,7 +352,8 @@ erDiagram
   essais { uuid candidat_id PK,FK
     timestamptz debut "NOT NULL"
     timestamptz fin "NOT NULL"
-    timestamptz rappel_envoye_at }
+    timestamptz rappel_envoye_at
+    timestamptz rappel_echec_at }
   debriefs { uuid candidat_id PK,FK
     bool decision "NOT NULL"
     text explication "NOT NULL"

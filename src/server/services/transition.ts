@@ -1,18 +1,15 @@
-import { and, eq } from "drizzle-orm";
 import { DomainError } from "@/domain/errors";
 import { autoriserTransition } from "@/domain/permissions";
 import type { Role } from "@/domain/types/role";
 import type { Statut } from "@/domain/types/statut";
-import type { db } from "../db/client";
-import { candidats } from "../db/schema";
-
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import type { Executeur, Tx } from "../db/transaction";
+import * as candidats from "../repositories/candidats";
 
 /** Statut courant d'une fiche, INTROUVABLE si elle n'existe pas. */
-export async function statutDe(tx: Pick<Tx, "select">, id: string): Promise<Statut> {
-  const [c] = await tx.select({ statut: candidats.statut }).from(candidats).where(eq(candidats.id, id));
-  if (!c) throw new DomainError("INTROUVABLE", "Candidat introuvable");
-  return c.statut;
+export async function statutDe(id: string, exec?: Executeur): Promise<Statut> {
+  const statut = await candidats.statutDe(id, exec);
+  if (!statut) throw new DomainError("INTROUVABLE", "Candidat introuvable");
+  return statut;
 }
 
 /**
@@ -29,14 +26,11 @@ export async function transitionner(
   role: Role,
   extra: { motifRefus?: string } = {},
 ): Promise<void> {
-  const de = await statutDe(tx, id);
+  const de = await statutDe(id, tx);
   if (de === vers) throw new DomainError("DEJA_TRAITE", "Étape déjà enregistrée");
   autoriserTransition(de, vers, role);
 
-  const modifiees = await tx
-    .update(candidats)
-    .set({ ...extra, statut: vers, updatedAt: new Date() })
-    .where(and(eq(candidats.id, id), eq(candidats.statut, de)))
-    .returning({ id: candidats.id });
-  if (modifiees.length === 0) throw new DomainError("DEJA_TRAITE", "Étape déjà enregistrée");
+  if (!(await candidats.changerStatut(id, de, vers, extra.motifRefus, tx))) {
+    throw new DomainError("DEJA_TRAITE", "Étape déjà enregistrée");
+  }
 }

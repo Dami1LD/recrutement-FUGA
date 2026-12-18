@@ -27,3 +27,5 @@ export function buildPayfitEmployee(c: CandidatContact & { debrief: DebriefOui; 
     },
   };
 }
+
+export type PayfitPayload = ReturnType<typeof buildPayfitEmployee>;

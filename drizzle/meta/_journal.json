@@ -15,6 +15,13 @@
       "when": 1797565582124,
       "tag": "0001_strange_falcon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797611793626,
+      "tag": "0002_closed_iron_fist",
+      "breakpoints": true
     }
   ]
 }

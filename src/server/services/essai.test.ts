@@ -45,6 +45,7 @@ describe("modifier", () => {
     // Arrange
     const id = await insererCandidat(db, { statut: "ESSAI_PLANIFIE" });
     await insererEssai(db, id, dansHeures(1), new Date());
+    await db.update(essais).set({ rappelEchecAt: new Date() }).where(eq(essais.candidatId, id));
 
     // Act
     await modifier("TERRAIN", id, NOUVEL_ESSAI);
@@ -54,6 +55,7 @@ describe("modifier", () => {
     expect(essai.debut.getTime()).toBe(NOUVEL_ESSAI.debut.getTime());
     expect(essai.fin.getTime()).toBe(NOUVEL_ESSAI.fin.getTime());
     expect(essai.rappelEnvoyeAt).toBeNull();
+    expect(essai.rappelEchecAt).toBeNull();
   });
 
   it("deux modifications successives sont acceptées", async () => {

@@ -20,7 +20,7 @@ describe("statutDe", () => {
     const id = await insererCandidat(db, { statut: "DEBRIEF_FAIT" });
 
     // Act
-    const statut = await db.transaction((tx) => statutDe(tx, id));
+    const statut = await db.transaction((tx) => statutDe(id, tx));
 
     // Assert
     expect(statut).toBe("DEBRIEF_FAIT");
@@ -28,7 +28,7 @@ describe("statutDe", () => {
 
   it("fiche inconnue → INTROUVABLE", async () => {
     // Arrange / Act
-    const code = await codeRejet(db.transaction((tx) => statutDe(tx, ID_INCONNU)));
+    const code = await codeRejet(db.transaction((tx) => statutDe(ID_INCONNU, tx)));
 
     // Assert
     expect(code).toBe("INTROUVABLE");

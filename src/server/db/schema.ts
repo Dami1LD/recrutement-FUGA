@@ -75,6 +75,8 @@ export const essais = pgTable(
     debut: timestamp("debut", { withTimezone: true }).notNull(),
     fin: timestamp("fin", { withTimezone: true }).notNull(),
     rappelEnvoyeAt: timestamp("rappel_envoye_at", { withTimezone: true }),
+    /** Dernier échec d'envoi du rappel (remis à NULL à l'envoi réussi ou si l'essai change). */
+    rappelEchecAt: timestamp("rappel_echec_at", { withTimezone: true }),
   },
   (t) => [
     check("essais_fin_check", sql`${t.fin} > ${t.debut}`),
