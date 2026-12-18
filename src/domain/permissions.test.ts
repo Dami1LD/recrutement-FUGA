@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codeErreur } from "./__fixtures__";
-import { autoriserTransition } from "./permissions";
+import { autoriserTransition, verifierRole } from "./permissions";
 import type { Role } from "./types/role";
 import type { Statut } from "./types/statut";
 
@@ -61,5 +61,20 @@ describe("autoriserTransition : ordre des contrôles", () => {
 
     // Assert
     expect(codes).toEqual(["TRANSITION_INVALIDE", "TRANSITION_INVALIDE"]);
+  });
+});
+
+describe("verifierRole : création de fiche (→ APPEL_RH)", () => {
+  it.each([
+    ["RH", null],
+    ["TERRAIN", "ROLE_INTERDIT"],
+  ] as const)("rôle %s → %s", (role, attendu) => {
+    // Arrange : la création place la fiche en APPEL_RH
+
+    // Act
+    const code = codeErreur(() => verifierRole("APPEL_RH", role));
+
+    // Assert
+    expect(code).toBe(attendu);
   });
 });

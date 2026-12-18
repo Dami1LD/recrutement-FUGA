@@ -43,7 +43,8 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 
 - Given le rôle RH, When je remplis nom, prénom, e-mail, téléphone, restaurant, poste (salle/cuisine), intitulé, contrat, notes et un CV PDF, Then le candidat apparaît en APPEL\_RH dans la liste.
 - Given un fichier non PDF ou > 2 Mo, When j’envoie, Then le formulaire affiche une erreur sur le champ CV et rien n’est créé.
-- Given l’upload du CV échoue après insertion, Then le candidat existe sans CV et un message « CV non enregistré, réessayer » s’affiche.
+- Given l’upload du CV échoue après insertion, Then le candidat existe sans CV et un message « CV non enregistré, réessayer » s’affiche sur sa fiche.
+- Given aucun fichier choisi, Then la fiche est créée sans CV (le CV est facultatif).
 
 **US2 — Rapport d’entretien IA (Terrain)**
 
@@ -90,6 +91,7 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 - Citations : au moins 6 caractères après normalisation (espaces, casse, apostrophes typographiques) ; les accents restent significatifs.
 - Message Slack : la durée affichée est la durée réelle restante (« dans 1h30 », « dans 45 min »), arrondie à la minute supérieure ; « en cours » si l’essai a déjà commencé (bouton démo). `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
 - Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction.
+- Rôle simulé : cookie `role`, RH par défaut ; le sélecteur est un formulaire sans JavaScript.
 - Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
 
 **Cas limites transverses**
@@ -227,7 +229,7 @@ sequenceDiagram
   App-->>RH: payload Payfit
 ```
 
-**F1 — Création de fiche** : `candidats/actions.ts#creerCandidat` → `candidatSchema.parse` + contrôle taille, type et octets `%PDF` → `candidats.service.creer` vérifie le rôle RH → INSERT (statut APPEL\_RH) → `storage.upload` → UPDATE `cv_path` ; si l’upload échoue, `DomainError(STORAGE)` mais le candidat reste → `revalidatePath("/")`.
+**F1 — Création de fiche** : `candidats/actions.ts#creerCandidat` → `candidatSchema.parse` + contrôle taille, type et octets `%PDF` → `candidats.service.creer` vérifie le rôle RH → INSERT (statut APPEL\_RH) → `storage.upload` → UPDATE `cv_path` ; si l’upload échoue, le service renvoie `cvEnregistre: false` (le candidat reste, l’échec est loggé) et l’action redirige vers la fiche avec `?cv=echec`, qui affiche « CV non enregistré, réessayer » → `revalidatePath("/")` puis redirection (hors de `safeAction`, pour ne pas avaler la redirection).
 
 **F2 — Génération du rapport** : `genererRapport` → transcription 200 à 15 000 caractères, statut APPEL\_RH, rôle Terrain, compteur < 5 → `llm.genererRapport(transcription)` avec temperature 0, prompt « français, non mentionné si absent, citation mot pour mot » → `domain/citations.verifier(rapport, transcription)` ajoute les alertes → UPSERT `rapport_ia_brut` et compteur, sans transition → renvoie rapport + alertes au formulaire. Échec LLM → `IA_INDISPONIBLE`, formulaire vide.
 
