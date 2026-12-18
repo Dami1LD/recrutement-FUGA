@@ -5,12 +5,11 @@ import type { Statut } from "@/domain/types/statut";
 import { obtenirDebrief } from "@/server/services/debrief";
 import { obtenirPayfit } from "@/server/services/validation";
 import { AdminForm } from "./AdminForm";
-import { ClotureForm } from "./ClotureForm";
 import { JsonPreview } from "./JsonPreview";
 
 type Props = { candidatId: string; candidat: CandidatContact; statut: Statut; role: Role };
 
-/** Étape RH : formulaire admin (débrief oui) ou clôture (débrief non) ; payload Payfit une fois validé. */
+/** Étape RH : formulaire admin ; payload Payfit une fois validé. */
 export async function ValidationCard({ candidatId, candidat, statut, role }: Props) {
   if (statut === "VALIDE_RH") {
     const payfit = await obtenirPayfit(candidatId, candidat);
@@ -19,13 +18,13 @@ export async function ValidationCard({ candidatId, candidat, statut, role }: Pro
   if (statut !== "DEBRIEF_FAIT" || role !== "RH") return null;
 
   const debrief = await obtenirDebrief(candidatId);
-  if (!debrief) return null;
+  if (!debrief?.decision) return null;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{debrief.decision ? "Validation RH" : "Clôture"}</CardTitle>
+        <CardTitle>Validation RH</CardTitle>
       </CardHeader>
-      <CardContent>{debrief.decision ? <AdminForm candidatId={candidatId} /> : <ClotureForm candidatId={candidatId} />}</CardContent>
+      <CardContent><AdminForm candidatId={candidatId} /></CardContent>
     </Card>
   );
 }

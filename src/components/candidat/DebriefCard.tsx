@@ -9,7 +9,7 @@ import { DebriefForm } from "./DebriefForm";
 type Debrief = NonNullable<Awaited<ReturnType<typeof obtenirDebrief>>>;
 type Props = { candidatId: string; contrat: Contrat; statut: Statut; role: Role; debrief: Debrief | null };
 
-const periode = (d: Debrief) => [d.dateDebut && `du ${d.dateDebut}`, d.dateFin && `au ${d.dateFin}`].filter(Boolean).join(" ");
+const periode = (d: Debrief) => [d.dateDebut && `Du ${d.dateDebut}`, d.dateFin && `au ${d.dateFin}`].filter(Boolean).join(" ");
 
 function DebriefLecture({ debrief }: { debrief: Debrief }) {
   return (
@@ -26,7 +26,7 @@ function DebriefLecture({ debrief }: { debrief: Debrief }) {
   );
 }
 
-/** Formulaire de débrief pour le Terrain tant que l'essai n'est pas débriefé, lecture seule ensuite. */
+/** Débrief d'embauche pour le Terrain ; un refus passe par la carte de refus. Lecture seule ensuite. */
 export function DebriefCard({ candidatId, contrat, statut, role, debrief }: Props) {
   const saisie = statut === "ESSAI_PLANIFIE" && role === "TERRAIN";
   if (!saisie && !debrief) return null;
