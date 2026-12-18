@@ -45,6 +45,15 @@ export function rappelDu(debut: Date, now: Date): boolean {
   return ecart > 0 && ecart <= FENETRE_RAPPEL_MS;
 }
 
+/** « 1h30 », « 2h », « 45 min » (arrondi à la minute supérieure) ; null si déjà commencé. */
+export function dureeRestante(debut: Date, now: Date): string | null {
+  const minutes = Math.ceil((debut.getTime() - now.getTime()) / 60_000);
+  if (minutes <= 0) return null;
+  if (minutes < 60) return `${minutes} min`;
+  const reste = minutes % 60;
+  return `${Math.floor(minutes / 60)}h${reste ? String(reste).padStart(2, "0") : ""}`;
+}
+
 /**
  * Saisie locale Paris (« 2027-01-04 », « 18:00 ») → instant UTC.
  * null si format invalide ou heure inexistante (saut de printemps).

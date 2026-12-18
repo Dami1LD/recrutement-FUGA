@@ -88,7 +88,7 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 - Date de naissance : âge entre 16 et 100 ans.
 - Rappel Slack : envoyé seulement si 0 < début − maintenant ≤ 2 h ; un essai déjà commencé n’est pas relancé.
 - Citations : au moins 6 caractères après normalisation (espaces, casse, apostrophes typographiques) ; les accents restent significatifs.
-- Message Slack : `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
+- Message Slack : la durée affichée est la durée réelle restante (« dans 1h30 », « dans 45 min »), arrondie à la minute supérieure ; « en cours » si l’essai a déjà commencé (bouton démo). `&`, `<` et `>` sont échappés (pas de `@channel` injecté via un nom).
 - Transitions : APPEL\_RH → ESSAI\_PLANIFIE est autorisée directement, car `validerEntretien` traverse ENTRETIEN\_FAIT dans une seule transaction.
 - Droits : le rôle requis dépend de la destination (ENTRETIEN\_FAIT, ESSAI\_PLANIFIE, DEBRIEF\_FAIT : Terrain ; VALIDE\_RH : RH ; REFUSE : les deux).
 
@@ -302,7 +302,7 @@ Format d’erreur HTTP identique : `{ "ok": false, "error": { "code": "…", "me
 **Message Slack**
 
 ```
-⏰ Essai dans 2h — Inès Martin · Commis de cuisine (CDD) · FUGA Bastille · arrivée 18:00
+⏰ Essai dans 1h30 — Inès Martin · Commis de cuisine (CDD) · FUGA Bastille · arrivée 18:00
 ```
 
 ## 7. Modèle de données
@@ -432,7 +432,6 @@ erDiagram
 
 **Questions ouvertes (à poser si besoin, sinon hypothèse ci-dessus)**
 
-- Message Slack : le texte « Essai dans 2h » est fixe, alors que le rappel part dès qu’il reste 2 h ou moins (essai du seed dans 90 min). Afficher la durée réelle ?
 - Faut-il un canal Slack par restaurant ?
 - Les extras ont-ils un taux horaire ou un forfait par service ?
 

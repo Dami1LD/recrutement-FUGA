@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dateParis,
+  dureeRestante,
   estDansLeFutur,
   formatHeureParis,
   parisVersUtc,
@@ -133,5 +134,31 @@ describe("estDansLeFutur", () => {
 
     // Assert
     expect(futur).toBe(attendu);
+  });
+});
+
+describe("dureeRestante", () => {
+  const now = utc("2027-01-04T15:00:00Z");
+  const apres = (ms: number) => new Date(now.getTime() + ms);
+  const MIN = 60_000;
+  it.each([
+    ["2h pile", apres(120 * MIN), "2h"],
+    ["1h30", apres(90 * MIN), "1h30"],
+    ["1h05 (minutes sur 2 chiffres)", apres(65 * MIN), "1h05"],
+    ["1h pile", apres(60 * MIN), "1h"],
+    ["59 min", apres(59 * MIN), "59 min"],
+    ["arrondi à la minute supérieure : 1h59m30s → 2h", apres(119.5 * MIN), "2h"],
+    ["1 ms → 1 min", apres(1), "1 min"],
+    ["48h", apres(48 * 60 * MIN), "48h"],
+    ["maintenant", now, null],
+    ["déjà commencé", apres(-5 * MIN), null],
+  ])("%s → %s", (_cas, debut, attendu) => {
+    // Arrange : now fixé, début varié
+
+    // Act
+    const duree = dureeRestante(debut, now);
+
+    // Assert
+    expect(duree).toBe(attendu);
   });
 });
