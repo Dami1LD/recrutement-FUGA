@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db/client";
-import { candidats, entretiens, essais } from "../db/schema";
+import { appelsIa, candidats, entretiens, essais } from "../db/schema";
 import {
   ID_INCONNU,
   RAPPORT,
@@ -294,6 +294,32 @@ describe("generer", () => {
     // Assert
     expect(code).toBe("IA_INDISPONIBLE");
     expect(await entretien(id)).toMatchObject({ generations: 0, rapportIaBrut: null });
+  });
+
+  it("rate limit atteint → QUOTA_IA, l'IA n'est pas appelée et la génération du candidat est rendue", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await db.insert(appelsIa).values(Array.from({ length: 5 }, () => ({})));
+
+    // Act
+    const code = await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+    // Assert
+    expect(code).toBe("QUOTA_IA");
+    expect(genererRapport).not.toHaveBeenCalled();
+    expect((await entretien(id)).generations).toBe(0);
+  });
+
+  it("un échec de l'IA reste compté dans le rate limit", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    genererRapport.mockRejectedValue(new DomainError("IA_INDISPONIBLE", "IA indisponible"));
+
+    // Act
+    await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+    // Assert
+    expect(await db.select().from(appelsIa)).toHaveLength(1);
   });
 
   it("rôle RH → ROLE_INTERDIT, l'IA n'est pas appelée", async () => {

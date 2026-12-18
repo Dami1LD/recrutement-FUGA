@@ -20,7 +20,7 @@ export async function creerBaseDeTest() {
 /** Structurel : accepte la base PGlite comme la base `db` du client (substituée par vi.mock). */
 export type BaseDeTest = PgDatabase<PgQueryResultHKT, Record<string, never>>;
 
-export const viderTables = (db: BaseDeTest) => db.execute(sql`TRUNCATE restaurants, candidats CASCADE`);
+export const viderTables = (db: BaseDeTest) => db.execute(sql`TRUNCATE restaurants, candidats, appels_ia CASCADE`);
 
 /** UUID v4 valide mais absent de la base. */
 export const ID_INCONNU = "00000000-0000-4000-8000-000000000000";

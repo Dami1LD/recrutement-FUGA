@@ -8,6 +8,7 @@ import type { Role } from "@/domain/types/role";
 import { db } from "../db/client";
 import { entretiens, essais } from "../db/schema";
 import * as llm from "../integrations/llm";
+import { consommerAppelIa } from "./limite-ia";
 import { statutDe, transitionner } from "./transition";
 
 export async function obtenirRapport(candidatId: string): Promise<Rapport | null> {
@@ -25,7 +26,7 @@ export type RapportGenere = { rapport: Rapport; alertes: AlerteCitation[]; resta
 
 /**
  * Génère un rapport IA depuis la transcription (statut inchangé). Le quota est réservé avant l'appel
- * (UPDATE conditionnel : deux clics ne passent pas la limite) et rendu si l'IA échoue.
+ * (UPDATE conditionnel : deux clics ne passent pas la limite) et rendu si le rate limit ou l'IA échoue.
  * `rapport_ia_brut` reçoit la sortie du LLM telle quelle ; les alertes de citation ne sont pas stockées.
  */
 export async function generer(role: Role, candidatId: string, transcription: string): Promise<RapportGenere> {
@@ -33,10 +34,12 @@ export async function generer(role: Role, candidatId: string, transcription: str
   const generations = await reserverGeneration(candidatId, transcription);
   const duCandidat = eq(entretiens.candidatId, candidatId);
 
-  const rapport = await llm.genererRapport(transcription).catch(async (e: unknown) => {
-    await db.update(entretiens).set({ generations: sql`${entretiens.generations} - 1` }).where(duCandidat);
-    throw e;
-  });
+  const rapport = await consommerAppelIa()
+    .then(() => llm.genererRapport(transcription))
+    .catch(async (e: unknown) => {
+      await db.update(entretiens).set({ generations: sql`${entretiens.generations} - 1` }).where(duCandidat);
+      throw e;
+    });
   await db.update(entretiens).set({ rapportIaBrut: rapport }).where(duCandidat);
   return { rapport, alertes: verifier(rapport, transcription), restantes: QUOTA_GENERATIONS - generations };
 }
