@@ -12,16 +12,26 @@ import {
   insererEssai,
   viderTables,
 } from "../__fixtures__/db-test";
-import { obtenirRapport, valider } from "./entretien";
+import { DomainError } from "@/domain/errors";
+import * as llm from "../integrations/llm";
+import { generer, obtenirGenerationsRestantes, obtenirRapport, valider } from "./entretien";
 
 vi.mock("../db/client", async () => ({ db: await (await import("../__fixtures__/db-test")).creerBaseDeTest() }));
+vi.mock("../integrations/llm", () => ({ genererRapport: vi.fn() }));
+
+const genererRapport = vi.mocked(llm.genererRapport);
+const TRANSCRIPTION = "Inès : toujours à l'heure, je fais deux ans en brigade. ".repeat(5);
 
 const ESSAI = { debut: dansHeures(24), fin: dansHeures(29) };
 const statut = async (id: string) => (await db.select().from(candidats).where(eq(candidats.id, id)))[0].statut;
 const entretien = async (id: string) => (await db.select().from(entretiens).where(eq(entretiens.candidatId, id)))[0];
 const lignesEssai = (id: string) => db.select().from(essais).where(eq(essais.candidatId, id));
 
-beforeEach(() => viderTables(db));
+beforeEach(async () => {
+  await viderTables(db);
+  genererRapport.mockReset();
+  genererRapport.mockResolvedValue(RAPPORT);
+});
 
 describe("obtenirRapport", () => {
   it("null sans entretien", async () => {
@@ -175,5 +185,167 @@ describe("valider", () => {
     // Assert
     expect(codes.filter((c) => c === "DEJA_TRAITE")).toHaveLength(1);
     expect(await lignesEssai(id)).toHaveLength(1);
+  });
+});
+
+describe("generer", () => {
+  it("enregistre transcription et rapport_ia_brut, compte la génération, statut inchangé", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+
+    // Act
+    const resultat = await generer("TERRAIN", id, TRANSCRIPTION);
+
+    // Assert
+    expect(resultat).toMatchObject({ rapport: RAPPORT, restantes: 4 });
+    expect(await entretien(id)).toMatchObject({ transcription: TRANSCRIPTION, rapportIaBrut: RAPPORT, generations: 1, rapport: null });
+    expect(await statut(id)).toBe("APPEL_RH");
+  });
+
+  it("alerte sur la citation absente de la transcription, sans la stocker", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    const inventee = { ...RAPPORT, experience: { texte: "Brigade", citation: "deux ans en brigade" }, points_forts: [{ texte: "Ponctuel", citation: "phrase jamais prononcée" }] };
+    genererRapport.mockResolvedValue(inventee);
+
+    // Act
+    const { alertes } = await generer("TERRAIN", id, TRANSCRIPTION);
+
+    // Assert
+    expect(alertes).toEqual([{ chemin: "points_forts.0", code: "CITATION_INTROUVABLE" }]);
+    expect((await entretien(id)).rapportIaBrut).toEqual(inventee);
+  });
+
+  it("régénérer remplace la transcription et le brut, et incrémente le compteur", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await insererEntretien(db, id, { transcription: "ancienne", rapportIaBrut: RAPPORT, generations: 2 });
+
+    // Act
+    const { restantes } = await generer("TERRAIN", id, TRANSCRIPTION);
+
+    // Assert
+    expect(restantes).toBe(2);
+    expect(await entretien(id)).toMatchObject({ transcription: TRANSCRIPTION, generations: 3 });
+  });
+
+  it("n'écrase pas le rapport humain déjà enregistré", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await insererEntretien(db, id, { rapport: RAPPORT, generations: 1 });
+
+    // Act
+    await generer("TERRAIN", id, TRANSCRIPTION);
+
+    // Assert
+    expect((await entretien(id)).rapport).toEqual(RAPPORT);
+  });
+
+  it("5 générations déjà faites → QUOTA_IA, l'IA n'est pas appelée", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await insererEntretien(db, id, { generations: 5 });
+
+    // Act
+    const code = await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+    // Assert
+    expect(code).toBe("QUOTA_IA");
+    expect(genererRapport).not.toHaveBeenCalled();
+    expect((await entretien(id)).generations).toBe(5);
+  });
+
+  it("la 5e génération passe, la 6e est refusée", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await insererEntretien(db, id, { generations: 4 });
+
+    // Act
+    const cinquieme = await generer("TERRAIN", id, TRANSCRIPTION);
+    const code = await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+    // Assert
+    expect(cinquieme.restantes).toBe(0);
+    expect(code).toBe("QUOTA_IA");
+  });
+
+  it("deux clics simultanés avec une seule génération restante : un seul passe", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await insererEntretien(db, id, { generations: 4 });
+
+    // Act
+    const codes = await Promise.all([codeRejet(generer("TERRAIN", id, TRANSCRIPTION)), codeRejet(generer("TERRAIN", id, TRANSCRIPTION))]);
+
+    // Assert
+    expect(codes.filter((c) => c === "QUOTA_IA")).toHaveLength(1);
+    expect(genererRapport).toHaveBeenCalledTimes(1);
+    expect((await entretien(id)).generations).toBe(5);
+  });
+
+  it("échec de l'IA : erreur relayée, génération rendue, pas de rapport brut", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    genererRapport.mockRejectedValue(new DomainError("IA_INDISPONIBLE", "IA indisponible"));
+
+    // Act
+    const code = await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+    // Assert
+    expect(code).toBe("IA_INDISPONIBLE");
+    expect(await entretien(id)).toMatchObject({ generations: 0, rapportIaBrut: null });
+  });
+
+  it("rôle RH → ROLE_INTERDIT, l'IA n'est pas appelée", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+
+    // Act
+    const code = await codeRejet(generer("RH", id, TRANSCRIPTION));
+
+    // Assert
+    expect(code).toBe("ROLE_INTERDIT");
+    expect(genererRapport).not.toHaveBeenCalled();
+  });
+
+  it.each(["ENTRETIEN_FAIT", "ESSAI_PLANIFIE", "DEBRIEF_FAIT", "VALIDE_RH", "REFUSE"] as const)(
+    "depuis %s → TRANSITION_INVALIDE",
+    async (depart) => {
+      // Arrange
+      const id = await insererCandidat(db, { statut: depart });
+
+      // Act
+      const code = await codeRejet(generer("TERRAIN", id, TRANSCRIPTION));
+
+      // Assert
+      expect(code).toBe("TRANSITION_INVALIDE");
+      expect(genererRapport).not.toHaveBeenCalled();
+    },
+  );
+
+  it("fiche inconnue → INTROUVABLE", async () => {
+    // Arrange / Act
+    const code = await codeRejet(generer("TERRAIN", ID_INCONNU, TRANSCRIPTION));
+
+    // Assert
+    expect(code).toBe("INTROUVABLE");
+  });
+});
+
+describe("obtenirGenerationsRestantes", () => {
+  it.each([
+    ["sans entretien", null, 5],
+    ["après 2 générations", 2, 3],
+    ["quota atteint", 5, 0],
+  ])("%s", async (_cas, generations, attendu) => {
+    // Arrange
+    const id = await insererCandidat(db);
+    if (generations !== null) await insererEntretien(db, id, { generations });
+
+    // Act
+    const restantes = await obtenirGenerationsRestantes(id);
+
+    // Assert
+    expect(restantes).toBe(attendu);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NON_MENTIONNE, normaliser, verifier } from "./citations";
-import type { Rapport } from "./schemas/rapport";
+import { normaliser, verifier } from "./citations";
+import { NON_MENTIONNE, type Rapport } from "./schemas/rapport";
 
 const transcription =
   "RH : Parlez-moi de votre parcours.\nInès : J’ai fait deux ans en brigade à la brasserie Le Zinc.\n" +

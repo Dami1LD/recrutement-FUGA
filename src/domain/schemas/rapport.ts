@@ -18,3 +18,15 @@ export const rapportSchema = z.object({
 });
 export type Rapport = z.infer<typeof rapportSchema>;
 export type RapportPoint = z.infer<typeof pointSchema>;
+
+/** Générations IA autorisées par candidat (protège le quota gratuit de l'API). */
+export const QUOTA_GENERATIONS = 5;
+
+export const TRANSCRIPTION_MIN = 200;
+export const TRANSCRIPTION_MAX = 15_000;
+
+export const transcriptionSchema = z
+  .string()
+  .trim()
+  .min(TRANSCRIPTION_MIN, `Transcription trop courte (${TRANSCRIPTION_MIN} caractères minimum)`)
+  .max(TRANSCRIPTION_MAX, `Transcription trop longue (${TRANSCRIPTION_MAX} caractères maximum)`);
