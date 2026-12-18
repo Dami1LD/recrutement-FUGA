@@ -41,6 +41,17 @@ describe("poster", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("n'expose jamais l'URL du webhook dans l'erreur", async () => {
+    // Arrange
+    fetchMock.mockRejectedValue(new TypeError("Failed to parse URL from https://hooks.slack.test/x"));
+
+    // Act
+    const erreur = await poster("x").catch((e: unknown) => e);
+
+    // Assert
+    expect(String(erreur)).not.toContain("hooks.slack.test");
+  });
+
   it.each([
     ["réponse 500", () => fetchMock.mockResolvedValue(new Response("no", { status: 500 }))],
     ["erreur réseau", () => fetchMock.mockRejectedValue(new TypeError("fetch failed"))],
