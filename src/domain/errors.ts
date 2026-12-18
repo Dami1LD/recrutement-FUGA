@@ -7,6 +7,7 @@ export type ErrorCode =
   | "IA_INDISPONIBLE"
   | "QUOTA_IA"
   | "STORAGE"
+  | "SLACK_INDISPONIBLE"
   | "INATTENDU";
 
 export type ErreursChamps = Record<string, string>;

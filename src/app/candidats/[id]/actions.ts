@@ -11,6 +11,7 @@ import { safeAction, type ActionResult } from "@/server/safe-action";
 import * as debrief from "@/server/services/debrief";
 import * as entretien from "@/server/services/entretien";
 import * as essai from "@/server/services/essai";
+import * as rappels from "@/server/services/rappels";
 import * as refus from "@/server/services/refus";
 import * as validation from "@/server/services/validation";
 
@@ -50,6 +51,16 @@ export async function modifierEssai(id: string, saisieEssai: unknown): Promise<A
     await essai.modifier(await getRole(), candidatId, e);
     rafraichir(candidatId);
     return null;
+  });
+}
+
+/** Démo : envoie le rappel Slack tout de suite, sans condition de fenêtre (ouvert aux deux rôles). */
+export async function envoyerRappelDemo(id: string): Promise<ActionResult<{ envoye: true }>> {
+  return safeAction("rappel_demo", async () => {
+    const candidatId = z.uuid().parse(id);
+    await rappels.envoyer(candidatId);
+    rafraichir(candidatId);
+    return { envoye: true as const };
   });
 }
 

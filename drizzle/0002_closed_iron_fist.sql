@@ -1,0 +1,1 @@
+ALTER TABLE "essais" ADD COLUMN "rappel_echec_at" timestamp with time zone;
