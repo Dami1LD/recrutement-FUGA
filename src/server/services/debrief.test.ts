@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dateParis } from "@/domain/dates";
 import type { Contrat } from "@/domain/types/contrat";
 import { db } from "../db/client";
 import { candidats, debriefs } from "../db/schema";
@@ -124,7 +125,7 @@ describe("enregistrer : cas valides", () => {
     const id = await ficheEnEssai("cdi", debutEssai);
 
     // Act
-    await enregistrer("TERRAIN", id, { ...OUI, dateDebut: debutEssai.toISOString().slice(0, 10) });
+    await enregistrer("TERRAIN", id, { ...OUI, dateDebut: dateParis(debutEssai) });
 
     // Assert
     expect(await statut(id)).toBe("DEBRIEF_FAIT");
