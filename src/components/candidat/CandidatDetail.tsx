@@ -14,6 +14,7 @@ import { EntretienForm } from "./EntretienForm";
 import { EssaiCard } from "./EssaiCard";
 import { RapportView } from "./RapportView";
 import { RefusForm } from "./RefusForm";
+import { RetourListe } from "./RetourListe";
 import { ValidationCard } from "./ValidationCard";
 import { CONTRAT_LABEL, POSTE_LABEL, PROCHAINE_ETAPE, ROLE_LABEL } from "./labels";
 import { StatutBadge } from "./StatutBadge";
@@ -45,6 +46,7 @@ export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boo
 
   return (
     <article className="space-y-4">
+      <RetourListe />
       <header className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">
