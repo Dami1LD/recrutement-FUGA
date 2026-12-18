@@ -3,7 +3,10 @@ import {
   dateParis,
   dureeRestante,
   estDansLeFutur,
+  datetimeLocalVersUtc,
+  formatDateHeureParis,
   formatHeureParis,
+  versDatetimeLocal,
   parisVersUtc,
   rappelDu,
   versIsoParis,
@@ -161,4 +164,32 @@ describe("dureeRestante", () => {
     // Assert
     expect(duree).toBe(attendu);
   });
+});
+
+describe("datetime-local ↔ UTC et affichage", () => {
+  it.each([
+    ["hiver", "2027-01-04T18:00", "2027-01-04T17:00:00.000Z", "04/01/2027 18:00"],
+    ["été", "2027-07-14T18:00", "2027-07-14T16:00:00.000Z", "14/07/2027 18:00"],
+  ])("%s : aller-retour", (_cas, saisie, instantAttendu, affichage) => {
+    // Arrange : saisie d'un formulaire
+
+    // Act
+    const instant = datetimeLocalVersUtc(saisie);
+
+    // Assert
+    expect(instant?.toISOString()).toBe(instantAttendu);
+    expect(versDatetimeLocal(instant!)).toBe(saisie);
+    expect(formatDateHeureParis(instant!)).toBe(affichage);
+  });
+
+  it.each([["", "vide"], ["2027-01-04", "sans heure"], ["2027-01-04T", "heure vide"], ["2027-03-28T02:30", "heure inexistante"]])(
+    "%j (%s) → null",
+    (saisie) => {
+      // Arrange / Act
+      const instant = datetimeLocalVersUtc(saisie);
+
+      // Assert
+      expect(instant).toBeNull();
+    },
+  );
 });

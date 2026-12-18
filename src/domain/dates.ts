@@ -37,6 +37,26 @@ export const formatHeureParis = (d: Date): string => parties(d).heure;
 /** « 2027-01-04 », jour civil à Paris */
 export const dateParis = (d: Date): string => parties(d).date;
 
+/** « 04/01/2027 18:00 » */
+export function formatDateHeureParis(d: Date): string {
+  const p = parties(d);
+  const [a, m, j] = p.date.split("-");
+  return `${j}/${m}/${a} ${p.heure}`;
+}
+
+/** Valeur d'un <input type="datetime-local"> : « 2027-01-04T18:00 » (heure de Paris). */
+export function versDatetimeLocal(d: Date): string {
+  const { date, heure } = parties(d);
+  return `${date}T${heure}`;
+}
+
+/** Inverse de versDatetimeLocal ; null si format invalide ou heure inexistante. */
+export function datetimeLocalVersUtc(valeur: string): Date | null {
+  const [date, heure, ...reste] = valeur.split("T");
+  if (heure === undefined || reste.length > 0) return null;
+  return parisVersUtc(date, heure.slice(0, 5));
+}
+
 export const estDansLeFutur = (d: Date, now: Date): boolean => d.getTime() > now.getTime();
 
 /** Rappel dû : 0 < début − maintenant ≤ 2h (durée réelle, insensible au changement d'heure). */
