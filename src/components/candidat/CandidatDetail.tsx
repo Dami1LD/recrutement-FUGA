@@ -1,15 +1,20 @@
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { estFinal } from "@/domain/statuts";
 import { signedUrl } from "@/server/integrations/storage";
 import { log } from "@/server/log";
 import { getRole } from "@/server/role";
 import { obtenir } from "@/server/services/candidats";
+import { obtenirDebrief } from "@/server/services/debrief";
 import { obtenirRapport } from "@/server/services/entretien";
 import { obtenirEssai } from "@/server/services/essai";
+import { DebriefCard } from "./DebriefCard";
 import { EntretienForm } from "./EntretienForm";
 import { EssaiCard } from "./EssaiCard";
 import { RapportView } from "./RapportView";
+import { RefusForm } from "./RefusForm";
+import { ValidationCard } from "./ValidationCard";
 import { CONTRAT_LABEL, POSTE_LABEL, PROCHAINE_ETAPE, ROLE_LABEL } from "./labels";
 import { StatutBadge } from "./StatutBadge";
 import { StepTimeline } from "./StepTimeline";
@@ -27,11 +32,12 @@ async function lienCv(path: string | null): Promise<string | null> {
 export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boolean }) {
   const c = await obtenir(id);
   if (!c) notFound();
-  const [cvUrl, role, rapport, essai] = await Promise.all([
+  const [cvUrl, role, rapport, essai, debrief] = await Promise.all([
     lienCv(c.cvPath),
     getRole(),
     obtenirRapport(id),
     obtenirEssai(id),
+    obtenirDebrief(id),
   ]);
   const saisieEntretien = role === "TERRAIN" && (c.statut === "APPEL_RH" || c.statut === "ENTRETIEN_FAIT");
   const suite = PROCHAINE_ETAPE[c.statut];
@@ -123,6 +129,10 @@ export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boo
       )}
 
       {essai && <EssaiCard candidatId={c.id} candidat={c} statut={c.statut} role={role} essai={essai} />}
+
+      <DebriefCard candidatId={c.id} contrat={c.contrat} statut={c.statut} role={role} debrief={debrief} />
+      <ValidationCard candidatId={c.id} candidat={c} statut={c.statut} role={role} />
+      {!estFinal(c.statut) && <RefusForm candidatId={c.id} />}
     </article>
   );
 }

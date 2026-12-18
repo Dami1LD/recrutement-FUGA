@@ -5,10 +5,14 @@ import { z } from "zod";
 import { DomainError, champsDepuisZod } from "@/domain/errors";
 import { essaiSaisieSchema } from "@/domain/schemas/essai";
 import { rapportSchema } from "@/domain/schemas/rapport";
+import { refusSchema } from "@/domain/schemas/refus";
 import { getRole } from "@/server/role";
 import { safeAction, type ActionResult } from "@/server/safe-action";
+import * as debrief from "@/server/services/debrief";
 import * as entretien from "@/server/services/entretien";
 import * as essai from "@/server/services/essai";
+import * as refus from "@/server/services/refus";
+import * as validation from "@/server/services/validation";
 
 function rafraichir(id: string): void {
   revalidatePath(`/candidats/${id}`);
@@ -36,6 +40,36 @@ export async function modifierEssai(id: string, saisieEssai: unknown): Promise<A
     const candidatId = z.uuid().parse(id);
     const e = essaiSaisieSchema(new Date()).parse(saisieEssai);
     await essai.modifier(await getRole(), candidatId, e);
+    rafraichir(candidatId);
+    return null;
+  });
+}
+
+/** Le schéma dépend du contrat et de l'essai : le service le construit depuis la base. */
+export async function enregistrerDebrief(id: string, saisie: unknown): Promise<ActionResult<null>> {
+  return safeAction("debrief_enregistre", async () => {
+    const candidatId = z.uuid().parse(id);
+    await debrief.enregistrer(await getRole(), candidatId, saisie);
+    rafraichir(candidatId);
+    return null;
+  });
+}
+
+/** Débrief positif : infos administratives → VALIDE_RH. Débrief négatif : clôture → REFUSE (saisie ignorée). */
+export async function validerRH(id: string, saisieAdmin?: unknown): Promise<ActionResult<null>> {
+  return safeAction("validation_rh", async () => {
+    const candidatId = z.uuid().parse(id);
+    await validation.validerRH(await getRole(), candidatId, saisieAdmin);
+    rafraichir(candidatId);
+    return null;
+  });
+}
+
+export async function refuser(id: string, saisie: unknown): Promise<ActionResult<null>> {
+  return safeAction("refus", async () => {
+    const candidatId = z.uuid().parse(id);
+    const { motif } = refusSchema.parse(saisie);
+    await refus.refuser(await getRole(), candidatId, motif);
     rafraichir(candidatId);
     return null;
   });
