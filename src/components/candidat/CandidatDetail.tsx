@@ -7,7 +7,7 @@ import { log } from "@/server/log";
 import { getRole } from "@/server/role";
 import { obtenir } from "@/server/services/candidats";
 import { obtenirDebrief } from "@/server/services/debrief";
-import { obtenirRapport } from "@/server/services/entretien";
+import { obtenirGenerationsRestantes, obtenirRapport } from "@/server/services/entretien";
 import { obtenirEssai } from "@/server/services/essai";
 import { DebriefCard } from "./DebriefCard";
 import { EntretienForm } from "./EntretienForm";
@@ -32,10 +32,11 @@ async function lienCv(path: string | null): Promise<string | null> {
 export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boolean }) {
   const c = await obtenir(id);
   if (!c) notFound();
-  const [cvUrl, role, rapport, essai, debrief] = await Promise.all([
+  const [cvUrl, role, rapport, generationsRestantes, essai, debrief] = await Promise.all([
     lienCv(c.cvPath),
     getRole(),
     obtenirRapport(id),
+    obtenirGenerationsRestantes(id),
     obtenirEssai(id),
     obtenirDebrief(id),
   ]);
@@ -112,7 +113,11 @@ export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boo
             <CardTitle>Entretien et essai</CardTitle>
           </CardHeader>
           <CardContent>
-            <EntretienForm candidatId={c.id} initial={rapport} />
+            <EntretienForm
+              candidatId={c.id}
+              initial={rapport}
+              generationsRestantes={c.statut === "APPEL_RH" ? generationsRestantes : null}
+            />
           </CardContent>
         </Card>
       )}

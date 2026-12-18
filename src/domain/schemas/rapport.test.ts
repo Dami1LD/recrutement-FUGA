@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { champsEnErreur } from "../__fixtures__";
-import { rapportSchema } from "./rapport";
+import { rapportSchema, transcriptionSchema } from "./rapport";
 
 const point = { texte: "x", citation: "y" };
 const rapport = {
@@ -46,5 +46,23 @@ describe("rapportSchema", () => {
 
     // Assert
     expect(champs).toEqual(["disponibilites"]);
+  });
+});
+
+describe("transcriptionSchema", () => {
+  it.each([
+    ["199 caractères", "a".repeat(199), false],
+    ["200 caractères", "a".repeat(200), true],
+    ["15 000 caractères", "a".repeat(15_000), true],
+    ["15 001 caractères", "a".repeat(15_001), false],
+    ["200 caractères dont des espaces de bord", ` ${"a".repeat(199)} `, false],
+  ])("%s", (_cas, entree, valide) => {
+    // Arrange : une transcription brute
+
+    // Act
+    const { success } = transcriptionSchema.safeParse(entree);
+
+    // Assert
+    expect(success).toBe(valide);
   });
 });

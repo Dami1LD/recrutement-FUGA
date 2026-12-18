@@ -9,7 +9,7 @@ import { candidats } from "../db/schema";
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Statut courant d'une fiche, INTROUVABLE si elle n'existe pas. */
-export async function statutDe(tx: Tx, id: string): Promise<Statut> {
+export async function statutDe(tx: Pick<Tx, "select">, id: string): Promise<Statut> {
   const [c] = await tx.select({ statut: candidats.statut }).from(candidats).where(eq(candidats.id, id));
   if (!c) throw new DomainError("INTROUVABLE", "Candidat introuvable");
   return c.statut;

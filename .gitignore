@@ -50,3 +50,5 @@ next-env.d.ts
 # drizzle / env
 .env*
 !.env.example
+
+.vitest/

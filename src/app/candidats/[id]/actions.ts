@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DomainError, champsDepuisZod } from "@/domain/errors";
 import { essaiSaisieSchema } from "@/domain/schemas/essai";
-import { rapportSchema } from "@/domain/schemas/rapport";
+import { rapportSchema, transcriptionSchema } from "@/domain/schemas/rapport";
 import { refusSchema } from "@/domain/schemas/refus";
 import { getRole } from "@/server/role";
 import { safeAction, type ActionResult } from "@/server/safe-action";
@@ -17,6 +17,14 @@ import * as validation from "@/server/services/validation";
 function rafraichir(id: string): void {
   revalidatePath(`/candidats/${id}`);
   revalidatePath("/");
+}
+
+/** Rapport IA depuis une transcription, sans transition : la version brute est conservée, le rapport validé reste celui de l'humain (`validerEntretien`). */
+export async function genererRapport(id: string, transcription: unknown): Promise<ActionResult<entretien.RapportGenere>> {
+  return safeAction("rapport_genere", async () => {
+    const candidatId = z.uuid().parse(id);
+    return entretien.generer(await getRole(), candidatId, transcriptionSchema.parse(transcription));
+  });
 }
 
 /** Rapport corrigé + essai (saisies brutes du formulaire) : APPEL_RH → ESSAI_PLANIFIE. */

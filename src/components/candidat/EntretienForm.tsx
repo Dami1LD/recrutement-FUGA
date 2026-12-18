@@ -4,19 +4,34 @@ import { useState } from "react";
 import { validerEntretien } from "@/app/candidats/[id]/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { AlerteCitation } from "@/domain/citations";
 import { NON_MENTIONNE, type Rapport, type RapportPoint } from "@/domain/schemas/rapport";
 import { ErreurChamp, ErreurFormulaire } from "./Champ";
 import { EssaiFields, lireEssai } from "./EssaiFields";
+import { GenerateurRapport } from "./GenerateurRapport";
 import { useSoumission } from "./use-soumission";
 
-/** Point en cours de saisie : la citation vide vaut « pas de citation ». */
-type Saisie = { texte: string; citation: string };
+type CodeAlerte = AlerteCitation["code"];
 
-const versSaisie = (p?: RapportPoint): Saisie => ({ texte: p?.texte ?? "", citation: p?.citation ?? "" });
+/** Point en cours de saisie : la citation vide vaut « pas de citation ». `alerte` : vérification de la citation IA, levée dès que la citation est modifiée. */
+type Saisie = { texte: string; citation: string; alerte?: CodeAlerte };
+
+const ALERTE_LABEL: Record<CodeAlerte, string> = {
+  CITATION_INTROUVABLE: "citation introuvable dans la transcription",
+  CITATION_MANQUANTE: "citation manquante",
+  CITATION_TROP_COURTE: "citation trop courte pour être vérifiée",
+};
+
+const versSaisie = (p?: RapportPoint, alerte?: CodeAlerte): Saisie => ({
+  texte: p?.texte ?? "",
+  citation: p?.citation ?? "",
+  alerte,
+});
 const versPoint = ({ texte, citation }: Saisie): RapportPoint => ({ texte: texte.trim(), citation: citation.trim() || null });
 const NON_RENSEIGNE: RapportPoint = { texte: NON_MENTIONNE, citation: null };
 
-const listeSaisie = (points?: RapportPoint[]): Saisie[] => (points?.length ? points.map(versSaisie) : [versSaisie()]);
+const listeSaisie = (points?: RapportPoint[], alertes: Map<string, CodeAlerte> = new Map(), cle = ""): Saisie[] =>
+  points?.length ? points.map((p, i) => versSaisie(p, alertes.get(`${cle}.${i}`))) : [versSaisie()];
 
 function PointFields({ nom, valeur, onChange }: { nom: string; valeur: Saisie; onChange: (s: Saisie) => void }) {
   return (
@@ -31,8 +46,13 @@ function PointFields({ nom, valeur, onChange }: { nom: string; valeur: Saisie; o
         placeholder="Citation de l'entretien (facultatif)"
         className="text-muted-foreground"
         value={valeur.citation}
-        onChange={(e) => onChange({ ...valeur, citation: e.target.value })}
+        onChange={(e) => onChange({ ...valeur, citation: e.target.value, alerte: undefined })}
       />
+      {valeur.alerte && (
+        <p role="status" className="text-xs text-amber-800">
+          ⚠️ {ALERTE_LABEL[valeur.alerte]}
+        </p>
+      )}
     </div>
   );
 }
@@ -83,15 +103,24 @@ function ListeEditor({ nom, label, erreur, valeur, onChange }: ListeProps) {
   );
 }
 
-type Props = { candidatId: string; initial: Rapport | null };
+/** `generationsRestantes` : null masque la génération IA (hors statut APPEL_RH). */
+type Props = { candidatId: string; initial: Rapport | null; generationsRestantes: number | null };
 
 /** Saisie du rapport d'entretien (vide, ou pré-rempli) et de la date d'essai. */
-export function EntretienForm({ candidatId, initial }: Props) {
+export function EntretienForm({ candidatId, initial, generationsRestantes }: Props) {
   const { enCours, soumettre, echec, erreur } = useSoumission();
   const [forts, setForts] = useState(() => listeSaisie(initial?.points_forts));
   const [vigilance, setVigilance] = useState(() => listeSaisie(initial?.points_vigilance));
   const [experience, setExperience] = useState(() => versSaisie(initial?.experience ?? NON_RENSEIGNE));
   const [dispos, setDispos] = useState(() => versSaisie(initial?.disponibilites ?? NON_RENSEIGNE));
+
+  const appliquerRapportIA = (r: Rapport, alertes: AlerteCitation[]) => {
+    const parChemin = new Map(alertes.map((a) => [a.chemin, a.code]));
+    setForts(listeSaisie(r.points_forts, parChemin, "points_forts"));
+    setVigilance(listeSaisie(r.points_vigilance, parChemin, "points_vigilance"));
+    setExperience(versSaisie(r.experience, parChemin.get("experience")));
+    setDispos(versSaisie(r.disponibilites, parChemin.get("disponibilites")));
+  };
 
   const rapport = (): Rapport => ({
     points_forts: forts.filter((s) => s.texte.trim()).map(versPoint),
@@ -110,6 +139,9 @@ export function EntretienForm({ candidatId, initial }: Props) {
         soumettre(() => validerEntretien(candidatId, rapport(), essai));
       }}
     >
+      {generationsRestantes !== null && (
+        <GenerateurRapport candidatId={candidatId} restantes={generationsRestantes} onGenere={appliquerRapportIA} />
+      )}
       <ErreurFormulaire echec={echec} />
       <ListeEditor nom="points_forts" label="Points forts" erreur={erreur("points_forts")} valeur={forts} onChange={setForts} />
       <ListeEditor nom="points_vigilance" label="Points de vigilance" erreur={erreur("points_vigilance")} valeur={vigilance} onChange={setVigilance} />

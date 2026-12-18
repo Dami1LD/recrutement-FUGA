@@ -109,3 +109,13 @@ export const infosAdmin = pgTable("infos_admin", {
   iban: text("iban").notNull(),
   salaireHoraire: numeric("salaire_horaire").notNull(),
 });
+
+/** Un appel au LLM par ligne : sert au rate limit global (pas d'authentification, donc pas de limite par utilisateur). */
+export const appelsIa = pgTable(
+  "appels_ia",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appels_ia_created_at_idx").on(t.createdAt)],
+);

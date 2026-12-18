@@ -14,8 +14,10 @@
     "db:seed": "tsx --env-file=.env.local scripts/db-seed.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.143",
     "@base-ui/react": "^1.9.0",
     "@supabase/supabase-js": "^2.120.1",
+    "ai": "^7.1.9",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
