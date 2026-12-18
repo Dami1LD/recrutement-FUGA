@@ -27,6 +27,18 @@ describe("genererRapport", () => {
     expect(appel).toHaveBeenCalledWith(expect.objectContaining({ temperature: 0, timeout: 25_000 }));
   });
 
+  it("bascule sur le modèle de secours si le principal échoue", async () => {
+    // Arrange
+    appel.mockRejectedValueOnce(erreurHttp(503)).mockResolvedValueOnce({ output: RAPPORT } as never);
+
+    // Act
+    const rapport = await genererRapport("transcription");
+
+    // Assert
+    expect(rapport).toEqual(RAPPORT);
+    expect(appel).toHaveBeenCalledTimes(2);
+  });
+
   it("encadre la transcription dans des balises (donnée, pas consigne)", async () => {
     // Arrange
     appel.mockResolvedValue({ output: RAPPORT } as never);
