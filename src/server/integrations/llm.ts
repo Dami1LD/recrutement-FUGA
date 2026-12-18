@@ -4,7 +4,8 @@ import { DomainError } from "@/domain/errors";
 import { NON_MENTIONNE, rapportSchema, type Rapport } from "@/domain/schemas/rapport";
 import { log } from "../log";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+// `||` et non `??` : une variable vide (« GEMINI_MODEL= ») doit retomber sur le défaut, sinon Gemini rejette le nom de modèle.
+const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
 const TIMEOUT_MS = 25_000;
 const MESSAGE_REPLI = "remplissez à la main";
 const DETAIL_MAX = 200;
