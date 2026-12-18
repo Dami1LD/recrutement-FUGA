@@ -2,9 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 
 export const CV_BUCKET = "cvs";
 
+const TIMEOUT_MS = 8_000;
+
+/** Sans délai, un Storage qui ne répond pas bloque la page jusqu'aux 60 s de Vercel. */
+const fetchAvecDelai: typeof fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+
 const client = () =>
   createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
+    global: { fetch: fetchAvecDelai },
   });
 
 export async function upload(path: string, bytes: Uint8Array): Promise<void> {
