@@ -6,27 +6,46 @@ endobj
 << /Type /Pages /Kids [3 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 173 >>
+<< /Length 1001 >>
 stream
-BT /F1 14 Tf 50 780 Td 18 TL (CV - Ines Martin (fictif)) Tj T* (Commis de cuisine - 2 ans en brigade) Tj T* (Brasserie Le Zinc, Paris 2022-2024) Tj T* (CAP Cuisine) Tj T* ET
+BT /F2 20 Tf 50 800 Td (Inès Martin) Tj ET
+BT /F1 13 Tf 50 773 Td (Commis de cuisine) Tj ET
+BT /F1 10 Tf 50 753 Td (ines.martin@example.com - 06 01 02 03 04 - Paris) Tj ET
+BT /F1 9 Tf 50 736 Td (CV fictif - donnees de demonstration) Tj ET
+BT /F2 12 Tf 50 710 Td (Expérience) Tj ET
+BT /F1 10 Tf 50 691 Td (- 2023-2025 : Commis de cuisine, brasserie Le Zinc \(brigade de 8\)) Tj ET
+BT /F1 10 Tf 50 674 Td (- Garde-manger, puis poste chaud le week-end) Tj ET
+BT /F1 10 Tf 50 657 Td (- Jusqu'à 200 couverts le samedi soir) Tj ET
+BT /F2 12 Tf 50 630 Td (Formation) Tj ET
+BT /F1 10 Tf 50 611 Td (- CAP Cuisine, Paris \(2022\)) Tj ET
+BT /F2 12 Tf 50 584 Td (Compétences) Tj ET
+BT /F1 10 Tf 50 565 Td (- Mise en place, dressage froid, HACCP) Tj ET
+BT /F1 10 Tf 50 548 Td (- Ponctualité, tenue de la cadence en coup de feu) Tj ET
+BT /F2 12 Tf 50 521 Td (Disponibilités) Tj ET
+BT /F1 10 Tf 50 502 Td (- Du mardi au dimanche, fin de service avant 23h) Tj ET
+BT /F1 10 Tf 50 485 Td (- À partir du 4 janvier) Tj ET
 endstream
 endobj
 5 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 xref
-0 6
+0 7
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
 0000000115 00000 n 
-0000000241 00000 n 
-0000000465 00000 n 
+0000000251 00000 n 
+0000001304 00000 n 
+0000001401 00000 n 
 trailer
-<< /Size 6 /Root 1 0 R >>
+<< /Size 7 /Root 1 0 R >>
 startxref
-535
+1503
 %%EOF
