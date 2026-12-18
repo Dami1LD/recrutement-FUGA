@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getRole } from "@/server/role";
 import { listerRestaurants } from "@/server/services/candidats";
 import { CandidatForm } from "./CandidatForm";
+import { RetourListe } from "./RetourListe";
 
 export async function CandidatNew() {
   const role = await getRole();
@@ -18,6 +19,7 @@ export async function CandidatNew() {
   }
   return (
     <section className="space-y-4">
+      <RetourListe />
       <h1 className="text-xl font-semibold">Nouveau candidat</h1>
       <CandidatForm restaurants={await listerRestaurants()} />
     </section>

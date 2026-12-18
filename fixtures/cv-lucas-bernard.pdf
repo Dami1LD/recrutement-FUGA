@@ -6,27 +6,44 @@ endobj
 << /Type /Pages /Kids [3 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 183 >>
+<< /Length 894 >>
 stream
-BT /F1 14 Tf 50 780 Td 18 TL (CV - Lucas Bernard (fictif)) Tj T* (Serveur - 4 ans en salle) Tj T* (Restaurant Chez Marcel, Lyon 2020-2024) Tj T* (BTS Hotellerie-Restauration) Tj T* ET
+BT /F2 20 Tf 50 800 Td (Lucas Bernard) Tj ET
+BT /F1 13 Tf 50 773 Td (Serveur extra) Tj ET
+BT /F1 10 Tf 50 753 Td (lucas.bernard@example.com - 06 55 66 77 88 - Lyon) Tj ET
+BT /F1 9 Tf 50 736 Td (CV fictif - donnees de demonstration) Tj ET
+BT /F2 12 Tf 50 710 Td (Expérience) Tj ET
+BT /F1 10 Tf 50 691 Td (- 2021-2025 : Serveur chez Marcel, Lyon \(carré de 20 couverts\)) Tj ET
+BT /F1 10 Tf 50 674 Td (- Extras événementiels : mariages, séminaires) Tj ET
+BT /F2 12 Tf 50 647 Td (Formation) Tj ET
+BT /F1 10 Tf 50 628 Td (- BTS Management en hôtellerie-restauration \(2020\)) Tj ET
+BT /F2 12 Tf 50 601 Td (Compétences) Tj ET
+BT /F1 10 Tf 50 582 Td (- Service à l'assiette et au plateau, accords mets-vins) Tj ET
+BT /F1 10 Tf 50 565 Td (- Rapidité, sourire, autonomie) Tj ET
+BT /F2 12 Tf 50 538 Td (Disponibilités) Tj ET
+BT /F1 10 Tf 50 519 Td (- Extras en soirée, quelques heures par semaine) Tj ET
 endstream
 endobj
 5 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 xref
-0 6
+0 7
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
 0000000115 00000 n 
-0000000241 00000 n 
-0000000475 00000 n 
+0000000251 00000 n 
+0000001196 00000 n 
+0000001293 00000 n 
 trailer
-<< /Size 6 /Root 1 0 R >>
+<< /Size 7 /Root 1 0 R >>
 startxref
-545
+1395
 %%EOF

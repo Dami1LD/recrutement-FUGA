@@ -1,15 +1,10 @@
-import { viderBucket } from "../src/server/integrations/storage";
-import { seed, viderBase } from "../src/server/db/seed";
+import { reinitialiser } from "../src/server/services/demo";
 
-async function main() {
-  await viderBase();
-  await viderBucket();
-  await seed();
-  console.log("seed ok");
-}
-
-main().then(
-  () => process.exit(0),
+reinitialiser().then(
+  () => {
+    console.log("seed ok");
+    process.exit(0);
+  },
   (err) => {
     console.error(err);
     process.exit(1);

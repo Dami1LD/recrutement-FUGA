@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getRole } from "@/server/role";
 import { lister } from "@/server/services/candidats";
 import { CONTRAT_LABEL, POSTE_LABEL } from "./labels";
+import { ReinitialiserDemo } from "./ReinitialiserDemo";
 import { StatutBadge } from "./StatutBadge";
 
 export async function CandidatList() {
@@ -48,6 +49,7 @@ export async function CandidatList() {
           ))}
         </ul>
       )}
+      <ReinitialiserDemo />
     </section>
   );
 }
