@@ -39,6 +39,32 @@ describe("genererRapport", () => {
   });
 
   it.each([
+    ["HTTP 429", () => erreurHttp(429), "HTTP 429 : boom"],
+    ["timeout", () => new DOMException("timeout", "TimeoutError"), "délai de 25 s dépassé"],
+    ["autre erreur", () => new Error("No object generated"), "No object generated"],
+  ])("le message affiché contient la cause : %s", async (_cas, erreur, cause) => {
+    // Arrange
+    appel.mockRejectedValue(erreur());
+
+    // Act
+    const echec = genererRapport("transcription");
+
+    // Assert
+    await expect(echec).rejects.toThrow(cause);
+  });
+
+  it("tronque une cause très longue", async () => {
+    // Arrange
+    appel.mockRejectedValue(new Error("x".repeat(1000)));
+
+    // Act
+    const echec = genererRapport("transcription");
+
+    // Assert
+    await expect(echec).rejects.toThrow(/^IA indisponible \(x{200}…\), remplissez à la main$/);
+  });
+
+  it.each([
     ["HTTP 429 → QUOTA_IA", () => erreurHttp(429), "QUOTA_IA"],
     ["HTTP 503 → IA_INDISPONIBLE", () => erreurHttp(503), "IA_INDISPONIBLE"],
     ["timeout → IA_INDISPONIBLE", () => new DOMException("timeout", "TimeoutError"), "IA_INDISPONIBLE"],
