@@ -76,7 +76,7 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 
 **US6 — Démo**
 
-- When je clique « Réinitialiser la démo » et confirme, Then base et bucket sont vidés puis rechargés avec le seed (3 restaurants, 4 candidats à des étapes différentes, 2 CV, transcriptions).
+- When je clique « Réinitialiser la démo » et confirme, Then base et bucket sont vidés puis rechargés avec le seed (4 restaurants, 4 candidats à des étapes différentes, 4 CV, transcriptions).
 
 **Règles de validation précisées (T3)**
 
@@ -382,7 +382,7 @@ erDiagram
 - `essais (debut) WHERE rappel_envoye_at IS NULL` : requête du cron.
 - `candidats (statut, created_at DESC)` : liste filtrée par étape.
 
-**Seed** (`server/db/seed.ts`, réutilisé par le reset) : FUGA Bastille, FUGA Oberkampf, FUGA Batignolles ; un CDI en ENTRETIEN\_FAIT, un CDD en ESSAI\_PLANIFIE (essai dans 90 min, pour déclencher le rappel), un extra en DEBRIEF\_FAIT, un candidat REFUSE ; rapports déjà générés pour ne pas consommer de quota.
+**Seed** (`server/db/seed.ts`, réutilisé par le reset) : Brasserie Fougue, Francette, Riviera Fuga, Laïa Monceau (restaurants ouverts du groupe, d'après fugafamily.com) ; un CDI en ENTRETIEN\_FAIT, un CDD en ESSAI\_PLANIFIE (essai dans 90 min, pour déclencher le rappel), un extra en DEBRIEF\_FAIT, un candidat REFUSE ; rapports déjà générés pour ne pas consommer de quota.
 
 ## 8. Erreurs, sécurité, tests, environnements, observabilité
 
@@ -456,7 +456,7 @@ L’ordre fait marcher le parcours de bout en bout avant d’ajouter l’IA et S
 | # | Ticket | Fini quand | Estimation |
 | --- | --- | --- | --- |
 | T1 | Socle : Next.js, Tailwind, shadcn, Drizzle, Supabase, déploiement Vercel vide, CI | URL Vercel en ligne, CI verte | 30 min |
-| T2 | Schéma, migration, seed (3 restaurants, 4 candidats, 2 CV) | `pnpm db:seed` remplit la base et le bucket | 25 min |
+| T2 | Schéma, migration, seed (4 restaurants, 4 candidats, 4 CV) | `pnpm db:seed` remplit la base et le bucket | 25 min |
 | T3 | `domain/` : statuts, schémas Zod, dates, payloads, citations + tests | `pnpm test` vert sur tous les cas de la section 8 | 40 min |
 | T4 | Liste, création de fiche avec CV, sélecteur de rôle, frise des étapes | US1 OK sur téléphone | 35 min |
 | T5 | Entretien en saisie manuelle + planification + modification de l'essai + payload Skello | US2 OK sans IA | 25 min |

@@ -18,6 +18,8 @@ const JOUR = 24 * HEURE;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+const RESTAURANTS = ["Brasserie Fougue", "Francette", "Riviera Fuga", "Laïa Monceau"] as const;
+
 export async function viderBase(): Promise<void> {
   await db.execute(sql`TRUNCATE restaurants, candidats RESTART IDENTITY CASCADE`);
 }
@@ -35,9 +37,9 @@ function transcription(fichier: string): Promise<string> {
 
 export async function seed(): Promise<void> {
   const now = Date.now();
-  const [bastille, oberkampf, batignolles] = await db
+  const [fougue, francette, riviera, laia] = await db
     .insert(restaurants)
-    .values([{ nom: "FUGA Bastille" }, { nom: "FUGA Oberkampf" }, { nom: "FUGA Batignolles" }])
+    .values(RESTAURANTS.map((nom) => ({ nom })))
     .returning();
 
   const [ines, karim, lucas, sofia] = await db
@@ -45,22 +47,22 @@ export async function seed(): Promise<void> {
     .values([
       {
         prenom: "Inès", nom: "Martin", email: "ines.martin@example.com", telephone: "0601020304",
-        restaurantId: bastille.id, poste: "cuisine", intitule: "Commis de cuisine", contrat: "cdd",
+        restaurantId: fougue.id, poste: "cuisine", intitule: "Commis de cuisine", contrat: "cdd",
         notes: "Candidate fictive – essai dans 90 min (démo du rappel Slack).", statut: "ESSAI_PLANIFIE",
       },
       {
         prenom: "Karim", nom: "Benali", email: "karim.benali@example.com", telephone: "0611223344",
-        restaurantId: oberkampf.id, poste: "salle", intitule: "Serveur", contrat: "cdi",
+        restaurantId: francette.id, poste: "salle", intitule: "Serveur", contrat: "cdi",
         notes: "Candidat fictif.", statut: "ENTRETIEN_FAIT",
       },
       {
         prenom: "Lucas", nom: "Bernard", email: "lucas.bernard@example.com", telephone: "0655667788",
-        restaurantId: batignolles.id, poste: "salle", intitule: "Serveur extra", contrat: "extra",
+        restaurantId: riviera.id, poste: "salle", intitule: "Serveur extra", contrat: "extra",
         notes: "Candidat fictif.", statut: "DEBRIEF_FAIT",
       },
       {
         prenom: "Sofia", nom: "Rossi", email: "sofia.rossi@example.com", telephone: "0699887766",
-        restaurantId: bastille.id, poste: "cuisine", intitule: "Chef de partie", contrat: "cdi",
+        restaurantId: laia.id, poste: "cuisine", intitule: "Chef de partie", contrat: "cdi",
         notes: "Candidate fictive.", statut: "REFUSE", motifRefus: "Prétentions salariales trop élevées.",
       },
     ])
