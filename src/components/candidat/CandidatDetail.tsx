@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { estFinal } from "@/domain/statuts";
 import { signedUrl } from "@/server/integrations/storage";
-import { log } from "@/server/log";
+import { log, mesurer } from "@/server/log";
 import { getRole } from "@/server/role";
 import { obtenir } from "@/server/services/candidats";
 import { obtenirDebrief } from "@/server/services/debrief";
@@ -30,15 +30,15 @@ async function lienCv(path: string | null): Promise<string | null> {
 }
 
 export async function CandidatDetail({ id, cvEchec }: { id: string; cvEchec: boolean }) {
-  const c = await obtenir(id);
+  const c = await mesurer("fiche_candidat", obtenir(id));
   if (!c) notFound();
   const [cvUrl, role, rapport, generationsRestantes, essai, debrief] = await Promise.all([
-    lienCv(c.cvPath),
+    mesurer("fiche_cv_url", lienCv(c.cvPath)),
     getRole(),
-    obtenirRapport(id),
-    obtenirGenerationsRestantes(id),
-    obtenirEssai(id),
-    obtenirDebrief(id),
+    mesurer("fiche_rapport", obtenirRapport(id)),
+    mesurer("fiche_generations", obtenirGenerationsRestantes(id)),
+    mesurer("fiche_essai", obtenirEssai(id)),
+    mesurer("fiche_debrief", obtenirDebrief(id)),
   ]);
   const saisieEntretien = role === "TERRAIN" && (c.statut === "APPEL_RH" || c.statut === "ENTRETIEN_FAIT");
   const suite = PROCHAINE_ETAPE[c.statut];
