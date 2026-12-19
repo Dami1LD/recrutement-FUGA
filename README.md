@@ -8,7 +8,7 @@ Stack : Next.js (App Router) · Supabase (Postgres + Storage) · Drizzle · Zod 
 
 | Document | Contenu |
 | --- | --- |
-| [docs/choix.md](docs/choix.md) | Page de choix (une page) : choix fonctionnels et techniques, exclusions |
+| [docs/choix.md](docs/choix.md) | Page de choix : choix fonctionnels et techniques, exclusions |
 | [docs/produit.md](docs/produit.md) | Périmètre, rôles, user stories, règles métier |
 | [docs/architecture.md](docs/architecture.md) | Architecture, arborescence, conventions, flux détaillés |
 | [docs/contrats.md](docs/contrats.md) | Server actions, routes HTTP, payloads, format d'erreur |
