@@ -76,7 +76,7 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 
 **US6 — Démo**
 
-- When je clique « Réinitialiser la démo » et confirme, Then base et bucket sont vidés puis rechargés avec le seed (3 restaurants, 4 candidats à des étapes différentes, 2 CV, transcriptions).
+- When je clique « Réinitialiser la démo » et confirme, Then base et bucket sont vidés puis rechargés avec le seed (4 restaurants, 4 candidats à des étapes différentes, 4 CV, transcriptions).
 
 **Règles de validation précisées**
 

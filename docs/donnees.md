@@ -66,4 +66,4 @@ erDiagram
 - `essais (debut) WHERE rappel_envoye_at IS NULL` : requête du cron.
 - `candidats (statut, created_at DESC)` : liste filtrée par étape.
 
-**Seed** (`server/db/seed.ts`, réutilisé par le reset) : FUGA Bastille, FUGA Oberkampf, FUGA Batignolles ; un CDI en ENTRETIEN\_FAIT, un CDD en ESSAI\_PLANIFIE (essai dans 90 min, pour déclencher le rappel), un extra en DEBRIEF\_FAIT, un candidat REFUSE ; rapports déjà générés pour ne pas consommer de quota.
+**Seed** (`server/db/seed.ts`, réutilisé par le reset) : Brasserie Fougue, Francette, Riviera Fuga, Laïa Monceau (restaurants ouverts du groupe, d'après fugafamily.com) ; un CDI en ENTRETIEN\_FAIT, un CDD en ESSAI\_PLANIFIE (essai dans 90 min, pour déclencher le rappel), un extra en DEBRIEF\_FAIT, un candidat REFUSE ; rapports déjà générés pour ne pas consommer de quota.
