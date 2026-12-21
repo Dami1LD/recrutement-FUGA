@@ -41,6 +41,19 @@ export async function generer(role: Role, candidatId: string, transcription: str
   return { rapport, alertes: verifier(rapport, transcription), restantes: QUOTA_GENERATIONS - generations };
 }
 
+/**
+ * Transcrit un enregistrement pour remplir le champ de transcription. Consomme un appel du plafond global,
+ * pas le quota de générations du candidat. L'audio reste en mémoire : rien n'est stocké.
+ */
+export async function transcrire(role: Role, candidatId: string, audio: Uint8Array, typeMime: string): Promise<string> {
+  verifierRole("ENTRETIEN_FAIT", role);
+  if ((await statutDe(candidatId)) !== "APPEL_RH") {
+    throw new DomainError("TRANSITION_INVALIDE", "La transcription n'est possible que tant que l'entretien n'est pas validé");
+  }
+  await consommerAppelIa();
+  return llm.transcrireAudio(audio, typeMime);
+}
+
 /** Incrémente le compteur et mémorise la transcription ; renvoie le nombre de générations après réservation. */
 async function reserverGeneration(candidatId: string, transcription: string): Promise<number> {
   if ((await statutDe(candidatId)) !== "APPEL_RH") {
