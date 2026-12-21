@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DomainError, champsDepuisZod } from "@/domain/errors";
 import { essaiSaisieSchema } from "@/domain/schemas/essai";
+import { audioSchema, typeAudio } from "@/domain/schemas/audio";
 import { rapportSchema, transcriptionSchema } from "@/domain/schemas/rapport";
 import { refusSchema } from "@/domain/schemas/refus";
 import { getRole } from "@/server/role";
@@ -25,6 +26,16 @@ export async function genererRapport(id: string, transcription: unknown): Promis
   return safeAction("rapport_genere", async () => {
     const candidatId = z.uuid().parse(id);
     return entretien.generer(await getRole(), candidatId, transcriptionSchema.parse(transcription));
+  });
+}
+
+/** Transcrit un enregistrement (FormData { audio }) ; l'audio n'est ni stocké ni loggé. Ne touche pas au quota par candidat. */
+export async function transcrireAudio(id: string, formData: FormData): Promise<ActionResult<{ texte: string }>> {
+  return safeAction("audio_transcrit", async () => {
+    const candidatId = z.uuid().parse(id);
+    const audio = audioSchema.parse(formData.get("audio"));
+    const octets = new Uint8Array(await audio.arrayBuffer());
+    return { texte: await entretien.transcrire(await getRole(), candidatId, octets, typeAudio(audio.type)!) };
   });
 }
 

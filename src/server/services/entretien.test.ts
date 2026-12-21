@@ -14,12 +14,13 @@ import {
 } from "../__fixtures__/db-test";
 import { DomainError } from "@/domain/errors";
 import * as llm from "../integrations/llm";
-import { generer, obtenirGenerationsRestantes, obtenirRapport, valider } from "./entretien";
+import { generer, obtenirGenerationsRestantes, obtenirRapport, transcrire, valider } from "./entretien";
 
 vi.mock("../db/client", async () => ({ db: await (await import("../__fixtures__/db-test")).creerBaseDeTest() }));
-vi.mock("../integrations/llm", () => ({ genererRapport: vi.fn() }));
+vi.mock("../integrations/llm", () => ({ genererRapport: vi.fn(), transcrireAudio: vi.fn() }));
 
 const genererRapport = vi.mocked(llm.genererRapport);
+const transcrireAudio = vi.mocked(llm.transcrireAudio);
 const TRANSCRIPTION = "Inès : toujours à l'heure, je fais deux ans en brigade. ".repeat(5);
 
 const ESSAI = { debut: dansHeures(24), fin: dansHeures(29) };
@@ -31,6 +32,8 @@ beforeEach(async () => {
   await viderTables(db);
   genererRapport.mockReset();
   genererRapport.mockResolvedValue(RAPPORT);
+  transcrireAudio.mockReset();
+  transcrireAudio.mockResolvedValue("Recruteur : bonjour");
 });
 
 describe("obtenirRapport", () => {
@@ -373,5 +376,60 @@ describe("obtenirGenerationsRestantes", () => {
 
     // Assert
     expect(restantes).toBe(attendu);
+  });
+});
+
+describe("transcrire", () => {
+  const AUDIO = new Uint8Array([1]);
+  const appelsIaComptes = async () => (await db.select().from(appelsIa)).length;
+
+  it("transcrit, consomme un appel global et pas le quota du candidat", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+
+    // Act
+    const texte = await transcrire("TERRAIN", id, AUDIO, "audio/webm");
+
+    // Assert
+    expect(texte).toBe("Recruteur : bonjour");
+    expect(await appelsIaComptes()).toBe(1);
+    expect(await obtenirGenerationsRestantes(id)).toBe(5);
+  });
+
+  it("refuse le rôle RH sans appeler l'IA", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+
+    // Act
+    const code = await codeRejet(transcrire("RH", id, AUDIO, "audio/webm"));
+
+    // Assert
+    expect(code).toBe("ROLE_INTERDIT");
+    expect(transcrireAudio).not.toHaveBeenCalled();
+  });
+
+  it("refuse hors statut APPEL_RH", async () => {
+    // Arrange
+    const id = await insererCandidat(db, { statut: "ESSAI_PLANIFIE" });
+
+    // Act
+    const code = await codeRejet(transcrire("TERRAIN", id, AUDIO, "audio/webm"));
+
+    // Assert
+    expect(code).toBe("TRANSITION_INVALIDE");
+    expect(transcrireAudio).not.toHaveBeenCalled();
+  });
+
+  it("QUOTA_IA quand le plafond par minute est atteint", async () => {
+    // Arrange
+    const id = await insererCandidat(db);
+    await db.insert(appelsIa).values(Array.from({ length: 5 }, () => ({})));
+
+    // Act
+    const code = await codeRejet(transcrire("TERRAIN", id, AUDIO, "audio/webm"));
+
+    // Assert
+    expect(code).toBe("QUOTA_IA");
+    expect(transcrireAudio).not.toHaveBeenCalled();
   });
 });

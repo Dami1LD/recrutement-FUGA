@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.143",
+    "@ai-sdk/groq": "^4.0.99",
     "@base-ui/react": "^1.9.0",
     "@supabase/supabase-js": "^2.120.1",
     "ai": "^7.1.9",
