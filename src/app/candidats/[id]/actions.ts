@@ -33,9 +33,11 @@ export async function genererRapport(id: string, transcription: unknown): Promis
 export async function transcrireAudio(id: string, formData: FormData): Promise<ActionResult<{ texte: string }>> {
   return safeAction("audio_transcrit", async () => {
     const candidatId = z.uuid().parse(id);
-    const audio = audioSchema.parse(formData.get("audio"));
-    const octets = new Uint8Array(await audio.arrayBuffer());
-    return { texte: await entretien.transcrire(await getRole(), candidatId, octets, typeAudio(audio.type)!) };
+    const audio = audioSchema.safeParse(formData.get("audio"));
+    // Message explicite : une issue Zod sans chemin ne serait rattachée à aucun champ affiché.
+    if (!audio.success) throw new DomainError("VALIDATION", audio.error.issues[0].message);
+    const octets = new Uint8Array(await audio.data.arrayBuffer());
+    return { texte: await entretien.transcrire(await getRole(), candidatId, octets, typeAudio(audio.data.type, audio.data.name)!) };
   });
 }
 
