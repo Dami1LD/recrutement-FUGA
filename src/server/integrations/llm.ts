@@ -1,6 +1,6 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
-import { APICallError, generateText, Output, type LanguageModel } from "ai";
+import { APICallError, generateText, Output, transcribe, type LanguageModel } from "ai";
 import { DomainError } from "@/domain/errors";
 import { NON_MENTIONNE, rapportSchema, type Rapport } from "@/domain/schemas/rapport";
 import { log } from "../log";
@@ -74,8 +74,10 @@ export async function genererRapport(transcription: string): Promise<Rapport> {
   }
 }
 
-// Une transcription de 15 min doit tenir sous maxDuration (60 s) : un seul essai, pas de modèle de secours.
-const TIMEOUT_TRANSCRIPTION_MS = 50_000;
+// Gemini (35 s) puis, s'il échoue, Whisper sur Groq (20 s) : 55 s au total, sous maxDuration (60 s).
+const TIMEOUT_TRANSCRIPTION_MS = 35_000;
+const TIMEOUT_WHISPER_MS = 20_000;
+const MODEL_WHISPER = process.env.GROQ_WHISPER_MODEL?.trim() || "whisper-large-v3-turbo";
 
 const SYSTEM_TRANSCRIPTION = `Tu transcris en français l'enregistrement d'un entretien d'embauche en restaurant, mot pour mot.
 Règles :
@@ -85,13 +87,15 @@ Règles :
 - Réponds uniquement par la transcription.`;
 
 /**
- * Transcription d'un enregistrement (en mémoire, jamais stocké). Lève IA_INDISPONIBLE (panne, timeout, sortie vide
- * ou tronquée) ou QUOTA_IA (HTTP 429). Le texte transcrit n'est pas loggé.
+ * Transcription d'un enregistrement (en mémoire, jamais stocké). Gemini d'abord (texte étiqueté Recruteur / Candidat) ;
+ * s'il échoue (503, timeout, sortie inutilisable) et que GROQ_API_KEY existe, repli sur Whisper (texte non étiqueté).
+ * Lève IA_INDISPONIBLE ou QUOTA_IA (HTTP 429). Le texte transcrit n'est pas loggé.
  */
 export async function transcrireAudio(audio: Uint8Array, mediaType: string): Promise<string> {
   const debut = Date.now();
   const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY });
-  try {
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const parGemini = async () => {
     const { text, finishReason } = await generateText({
       model: google(MODEL),
       system: SYSTEM_TRANSCRIPTION,
@@ -102,6 +106,25 @@ export async function transcrireAudio(audio: Uint8Array, mediaType: string): Pro
     });
     if (finishReason !== "stop" || !text.trim()) throw new Error(`transcription inutilisable (${finishReason})`);
     return text.trim();
+  };
+  const parWhisper = async (apiKey: string) => {
+    const { text } = await transcribe({
+      model: createGroq({ apiKey }).transcription(MODEL_WHISPER),
+      audio,
+      abortSignal: AbortSignal.timeout(TIMEOUT_WHISPER_MS),
+      maxRetries: 0,
+    });
+    if (!text.trim()) throw new Error("transcription vide");
+    return text.trim();
+  };
+  try {
+    try {
+      return await parGemini();
+    } catch (e) {
+      if (!groqKey) throw e;
+      log("transcription_repli", { ok: false, repli: `groq:${MODEL_WHISPER}`, ms: Date.now() - debut, erreur: message(e) });
+      return await parWhisper(groqKey);
+    }
   } catch (e) {
     const quota = APICallError.isInstance(e) && e.statusCode === 429;
     log("transcription_echec", { ok: false, quota, ms: Date.now() - debut, octets: audio.byteLength, erreur: message(e) });
