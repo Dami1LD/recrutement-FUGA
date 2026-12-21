@@ -15,6 +15,14 @@ describe("typeAudio", () => {
     expect(typeAudio(mime)).toBe(attendu);
   });
 
+  it.each([
+    ["", "memo.m4a", "audio/mp4"],
+    ["application/octet-stream", "Enregistrement.MP3", "audio/mpeg"],
+  ])("mobile sans type fiable (%j, %s) : déduit de l'extension", (mime, nom, attendu) => {
+    // Act + Assert
+    expect(typeAudio(mime, nom)).toBe(attendu);
+  });
+
   it("refuse un type non audio", () => {
     // Act + Assert
     expect(typeAudio("application/pdf")).toBeUndefined();
