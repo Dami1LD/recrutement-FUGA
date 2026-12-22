@@ -17,6 +17,7 @@ type ActionResult<T> =
 | `setRole(role)` | tous | `"RH" \| "TERRAIN"` | cookie | — |
 | `creerCandidat(formData)` | RH | fiche + CV | `{ id }` | → APPEL\_RH |
 | `genererRapport(id, transcription)` | Terrain | texte 200–15 000 car. | rapport + alertes citations | aucune |
+| `transcrireAudio(id, formData)` | Terrain | `FormData { audio }` : enregistrement ou fichier importé, ≤ 3,8 Mo, webm / mp4 (m4a) / ogg / mp3 / wav / aac / flac | `{ texte }` ; erreurs `VALIDATION` (audio vide, trop gros, format), `QUOTA_IA`, `IA_INDISPONIBLE` | aucune (statut APPEL\_RH exigé, 1 appel du plafond global, pas le quota par candidat) |
 | `validerEntretien(id, rapport, essai)` | Terrain | rapport corrigé + début/fin (saisies brutes, Zod côté serveur) | — (la fiche relit le payload Skello en base) | APPEL\_RH ou ENTRETIEN\_FAIT → ESSAI\_PLANIFIE |
 | `modifierEssai(id, essai)` | Terrain | début/fin | — | aucune (remet le rappel à NULL) |
 | `envoyerRappelDemo(id)` | tous | — | `{ envoye: true }` ; erreur `SLACK_INDISPONIBLE` si Slack échoue | aucune |

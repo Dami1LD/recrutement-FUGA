@@ -19,7 +19,7 @@ Module de suivi des candidats FUGA, de l'appel RH à la fiche Payfit. Détails :
 - **Rappel Slack par un cron externe** toutes les 5 min, car le cron gratuit de Vercel ne passe qu'une fois par jour. Un index en base cible uniquement les essais à rappeler, et une réservation évite tout doublon d'envoi.
 - **Heures** : stockées en UTC, affichées à l'heure de Paris, y compris au changement d'heure.
 - **Règles critiques doublées** : contrôlées par l'application et par la base.
-- **IA via Gemini (offre gratuite)**, derrière une couche qui permet de changer de fournisseur ; modèle de secours si le principal échoue.
+- **IA via Gemini (offre gratuite)**, derrière une couche qui permet de changer de fournisseur ; repli sur Groq (gratuit, si `GROQ_API_KEY`) ou sur un modèle Gemini de secours si le principal échoue. L’audio d’entretien est transcrit puis oublié : jamais stocké.
 
 ## Vérifier l'IA
 

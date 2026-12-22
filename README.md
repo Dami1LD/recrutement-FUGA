@@ -35,8 +35,10 @@ Serveur uniquement, jamais `NEXT_PUBLIC_`. Voir [.env.example](.env.example).
 | --- | --- |
 | `DATABASE_URL` | Pooler Supabase en mode transaction (port 6543) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Stockage des CV |
-| `GEMINI_API_KEY` | Rapport IA |
+| `GEMINI_API_KEY` | Rapport IA et transcription audio |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Optionnels : modèle principal et de secours |
+| `GROQ_API_KEY` | Optionnelle : repli Groq (rapport et transcription audio) quand Gemini échoue |
+| `GROQ_MODEL`, `GROQ_WHISPER_MODEL` | Optionnels : modèles Groq du rapport et de la transcription |
 | `SLACK_WEBHOOK_URL` | Webhook du canal de test |
 | `CRON_SECRET` | Bearer attendu par `/api/cron/reminders` |
 

@@ -1,17 +1,19 @@
-import { APICallError, generateText } from "ai";
+import { APICallError, generateText, transcribe } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RAPPORT } from "../__fixtures__/db-test";
 import { genererRapport, transcrireAudio } from "./llm";
 
-vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("ai")>()), generateText: vi.fn() }));
+vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("ai")>()), generateText: vi.fn(), transcribe: vi.fn() }));
 vi.mock("../log", () => ({ log: vi.fn() }));
 
 const appel = vi.mocked(generateText);
+const whisper = vi.mocked(transcribe);
 const erreurHttp = (statusCode: number) =>
   new APICallError({ message: "boom", url: "https://x", requestBodyValues: {}, statusCode });
 
 beforeEach(() => {
   appel.mockReset();
+  whisper.mockReset();
 });
 
 describe("genererRapport", () => {
@@ -111,7 +113,7 @@ describe("genererRapport", () => {
 describe("transcrireAudio", () => {
   const AUDIO = new Uint8Array([1, 2, 3]);
 
-  it("un seul essai, timeout de 50 s, audio transmis en fichier", async () => {
+  it("Gemini seul, timeout de 35 s, audio transmis en fichier", async () => {
     // Arrange
     appel.mockResolvedValue({ text: " Recruteur : bonjour ", finishReason: "stop" } as never);
 
@@ -121,11 +123,11 @@ describe("transcrireAudio", () => {
     // Assert
     expect(texte).toBe("Recruteur : bonjour");
     expect(appel).toHaveBeenCalledTimes(1);
-    expect(appel.mock.calls[0][0]).toMatchObject({ timeout: 50_000, maxRetries: 0 });
+    expect(appel.mock.calls[0][0]).toMatchObject({ timeout: 35_000, maxRetries: 0 });
     expect(JSON.stringify(appel.mock.calls[0][0].messages)).toContain("audio/webm");
   });
 
-  it("pas de modèle de secours : l'échec devient IA_INDISPONIBLE", async () => {
+  it("sans GROQ_API_KEY : pas de repli, l'échec devient IA_INDISPONIBLE", async () => {
     // Arrange
     appel.mockRejectedValue(erreurHttp(503));
 
@@ -135,6 +137,35 @@ describe("transcrireAudio", () => {
     // Assert
     await expect(echec).rejects.toMatchObject({ code: "IA_INDISPONIBLE" });
     expect(appel).toHaveBeenCalledTimes(1);
+  });
+
+  it("avec GROQ_API_KEY, Gemini en 503 → repli sur Whisper", async () => {
+    // Arrange
+    vi.stubEnv("GROQ_API_KEY", "cle-test");
+    appel.mockRejectedValue(erreurHttp(503));
+    whisper.mockResolvedValue({ text: " bonjour " } as never);
+
+    // Act
+    const texte = await transcrireAudio(AUDIO, "audio/webm");
+
+    // Assert
+    vi.unstubAllEnvs();
+    expect(texte).toBe("bonjour");
+    expect(whisper).toHaveBeenCalledTimes(1);
+  });
+
+  it("repli en échec aussi → IA_INDISPONIBLE", async () => {
+    // Arrange
+    vi.stubEnv("GROQ_API_KEY", "cle-test");
+    appel.mockRejectedValue(erreurHttp(503));
+    whisper.mockRejectedValue(erreurHttp(500));
+
+    // Act
+    const echec = transcrireAudio(AUDIO, "audio/webm");
+
+    // Assert
+    vi.unstubAllEnvs();
+    await expect(echec).rejects.toMatchObject({ code: "IA_INDISPONIBLE" });
   });
 
   it("HTTP 429 → QUOTA_IA", async () => {

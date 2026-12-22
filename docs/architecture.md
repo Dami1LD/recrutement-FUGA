@@ -45,20 +45,20 @@ src/
     page.tsx                        # → <CandidatList/>
     candidats/new/page.tsx          # → <CandidatForm/>
     candidats/[id]/page.tsx         # → <CandidatDetail/> (frise des 5 étapes)
-    candidats/[id]/actions.ts       # server actions : Zod → service → revalidatePath
+    candidats/[id]/actions.ts       # server actions : Zod → service → revalidatePath (dont transcrireAudio)
     candidats/actions.ts            # creerCandidat, setRole
     api/cron/reminders/route.ts     # GET, Bearer CRON_SECRET
     api/demo/reset/route.ts         # POST, réinitialisation
     api/health/route.ts             # GET, SELECT 1
   components/
     ui/                             # shadcn (button, card, badge, input, select, sheet…)
-    candidat/                       # StepTimeline, RapportForm, DebriefForm, AdminForm, JsonPreview
+    candidat/                       # StepTimeline, RapportForm, EnregistreurAudio, DebriefForm, AdminForm, JsonPreview
   domain/                           # pur, testé unitairement (tests à côté du fichier)
     types/                          # enums + types écrits à la main : statut, role, contrat, poste, candidat
     statuts.ts                      # graphe des transitions (sans rôle), estFinal
     permissions.ts                  # rôle requis par destination, autoriserTransition(de, vers, role)
     schemas/                        # un schéma Zod par fichier
-      candidat.ts rapport.ts essai.ts debrief.ts admin.ts
+      candidat.ts rapport.ts audio.ts essai.ts debrief.ts admin.ts
     validators/                     # fonctions pures, pas des schémas
       nir.ts iban.ts cv.ts date-iso.ts
     payloads/                       # un builder par fichier
@@ -70,7 +70,7 @@ src/
   server/
     services/                       # logique métier seule (rôles, règles, orchestration), jamais d'accès direct à la base
     repositories/                   # tout l'accès Drizzle, un fichier par table (candidats, essais, entretiens, debriefs, infos-admin, appels-ia)
-    integrations/                   # llm.ts, slack.ts, storage.ts
+    integrations/                   # llm.ts (rapport, transcription, replis Groq), slack.ts, storage.ts
     db/                             # schema.ts, client.ts, transaction.ts (avecTransaction, Executeur), seed.ts
     safe-action.ts                  # wrapper ActionResult
     log.ts                          # logs JSON une ligne
@@ -135,6 +135,30 @@ sequenceDiagram
 **F1 — Création de fiche** : `candidats/actions.ts#creerCandidat` → `candidatSchema.parse` + contrôle taille, type et octets `%PDF` → `candidats.service.creer` vérifie le rôle RH → INSERT (statut APPEL\_RH) → `storage.upload` → UPDATE `cv_path` ; si l’upload échoue, le service renvoie `cvEnregistre: false` (le candidat reste, l’échec est loggé) et l’action redirige vers la fiche avec `?cv=echec`, qui affiche « CV non enregistré, réessayer » → `revalidatePath("/")` puis redirection (hors de `safeAction`, pour ne pas avaler la redirection).
 
 **F2 — Génération du rapport** : `genererRapport` → transcription 200 à 15 000 caractères, statut APPEL\_RH, rôle Terrain, compteur < 5 → `llm.genererRapport(transcription)` avec temperature 0, prompt « français, non mentionné si absent, citation mot pour mot » → `domain/citations.verifier(rapport, transcription)` ajoute les alertes → UPSERT `rapport_ia_brut` et compteur, sans transition → renvoie rapport + alertes au formulaire. Échec LLM → `IA_INDISPONIBLE`, formulaire vide.
+
+**F2 bis — Transcription audio** : `EnregistreurAudio` (navigateur, accord coché) enregistre via MediaRecorder (15 min max, chrono, alerte à 14 min) ou importe un fichier → contrôle de taille (3,8 Mo) → `transcrireAudio(id, FormData)` → `audioSchema` (taille, format, type déduit de l'extension si besoin) → `entretien.transcrire` : rôle Terrain, statut APPEL\_RH, `consommerAppelIa()` (pas le quota par candidat) → `llm.transcrireAudio` : Gemini 35 s, puis Whisper (Groq) 20 s si `GROQ_API_KEY` → `{ texte }` ajouté au champ après une ligne vide. L'audio n'est jamais stocké ni loggé, et le texte non plus ; en cas d'échec il reste en mémoire de la page (Réessayer / Télécharger).
+
+```mermaid
+sequenceDiagram
+  actor T as Manager
+  participant N as EnregistreurAudio (navigateur)
+  participant A as transcrireAudio (action)
+  participant S as services/entretien
+  participant G as Gemini
+  participant W as Whisper (Groq)
+  T->>N: coche l'accord, enregistre ou importe
+  N->>N: contrôle la taille (3,8 Mo)
+  N->>A: FormData { audio }
+  A->>S: transcrire(role, id, audio)
+  S->>S: rôle, statut APPEL_RH, consommerAppelIa()
+  S->>G: audio + consigne (35 s)
+  alt Gemini échoue et GROQ_API_KEY définie
+    S->>W: audio (20 s)
+    W-->>S: texte non étiqueté
+  end
+  S-->>N: ActionResult { texte }
+  N->>T: texte ajouté au champ, à relire
+```
 
 **F3 — Validation de l’entretien et essai** : `validerEntretien` → `rapportSchema` + `essaiSchema` (début futur, fin > début) → transaction : UPDATE entretiens.rapport, INSERT essais, UPDATE statut WHERE statut = ‘APPEL\_RH’ (0 ligne → `DEJA_TRAITE`) → `buildSkelloShift` renvoyé.
 
