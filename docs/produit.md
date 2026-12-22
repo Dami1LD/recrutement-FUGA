@@ -13,6 +13,7 @@ Un module web mobile-first suit un candidat FUGA (salle ou cuisine, CDI/CDD/extr
 **Inclus**
 
 - Fiche candidat avec CV PDF, restaurant, poste, contrat, notes.
+- Transcription de l’entretien : texte collé, enregistrement dans l’app (15 min max) ou fichier audio importé, transcrit par Gemini (étiquettes Recruteur / Candidat), à relire avant de générer.
 - Rapport IA depuis une transcription texte (Gemini Flash gratuit), modifiable avant enregistrement, avec citations vérifiées par le code.
 - Planification de l’essai, payload Skello affiché.
 - Rappel Slack réel (webhook de test) 2h avant, via cron externe, plus bouton de démo.
@@ -22,7 +23,8 @@ Un module web mobile-first suit un candidat FUGA (salle ou cuisine, CDI/CDD/extr
 
 **Exclus (volontairement)**
 
-- Authentification réelle, enregistrement et transcription audio, analyse IA du CV.
+- Authentification réelle, stockage de l’audio, analyse IA du CV.
+- Audio : pause, réécoute, entretiens de plus de 15 min, visio / téléphone, transcription en direct.
 - Connexion réelle à Skello et Payfit, un canal Slack par restaurant.
 - Chiffrement au repos du NIR et de l’IBAN, purge RGPD automatique, tests end-to-end automatisés.
 
@@ -49,6 +51,13 @@ La machine à états est linéaire : APPEL\_RH → ENTRETIEN\_FAIT → ESSAI\_PL
 **US2 — Rapport d’entretien IA (Terrain)**
 
 - Given un candidat en APPEL\_RH, When je colle une transcription de 200 à 15 000 caractères et clique « Générer », Then un formulaire pré-rempli s’affiche : points forts, points de vigilance, expérience, disponibilités, chacun avec sa citation.
+- Given le rôle Terrain et un candidat en APPEL\_RH, When je coche « Le candidat est informé de l’enregistrement et d’accord », Then les boutons « Enregistrer » et « Importer un fichier » s’activent (inactifs sinon ; l’accord n’est pas stocké).
+- Given un enregistrement en cours, Then un chrono s’affiche, une alerte apparaît à 14 min et l’arrêt est automatique à 15 min, suivi de la transcription comme à l’arrêt manuel.
+- Given une transcription réussie, Then le texte s’ajoute à la suite du champ après une ligne vide, étiqueté « Recruteur : » / « Candidat : », avec « Transcription automatique : relisez avant de générer. »
+- Given un échec de transcription, Then l’audio reste en mémoire avec « Réessayer » et « Télécharger l’audio » ; il est libéré après succès ou nouvel audio. Un audio de plus de 3,8 Mo n’est pas envoyé (message, téléchargement possible).
+- Given Gemini indisponible (503, timeout) et `GROQ_API_KEY` définie, Then la transcription passe par Whisper, sans étiquettes Recruteur / Candidat.
+- Given un fichier importé sans type MIME (mobile), Then le format est déduit de l’extension (m4a, mp3, wav, webm, ogg, aac, flac) ; sinon message « Format audio non pris en charge ».
+- Given une transcription, Then elle consomme 1 appel du plafond global (20/jour, 5/min) mais pas le quota de 5 générations du candidat ; seuls le rôle Terrain et le statut APPEL\_RH sont autorisés (contrôle serveur). Le collage manuel reste toujours possible.
 - Given une citation absente de la transcription (après normalisation espaces/casse), Then le point est marqué ⚠️ « citation introuvable ».
 - Given une information absente de la transcription, Then le champ vaut « non mentionné ».
 - Given l’IA indisponible, en timeout ou quota dépassé, Then message « IA indisponible, remplissez à la main » et formulaire vide utilisable.
